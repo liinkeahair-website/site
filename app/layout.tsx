@@ -19,51 +19,90 @@ const montserrat = Montserrat({
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.liinkeahair.com'),
   title: {
-    default: 'Liinkea Hair | Premium Hair Studio Montreal',
-    template: '%s | Liinkea Hair',
+    default: 'Liinkea Hair | Hair Stylist in Montreal',
+    template: '%s | Liinkea Hair Montreal',
   },
-  description: 'Luxury braids, locs, twists and hair treatments in Montreal. Book your premium hair experience today.',
+  description:
+    'Liinkea Hair is a premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care. Book your appointment with Liinkea today.',
+  applicationName: 'Liinkea Hair',
+  authors: [{ name: 'Liinkea Hair' }],
+  creator: 'Liinkea Hair',
+  publisher: 'Liinkea Hair',
+  category: 'Hair Salon',
   keywords: [
     'Liinkea Hair',
-    'hair studio Montreal',
+    'Liinkeahair',
+    'hair stylist Montreal',
+    'hairstylist Montreal',
+    'Montreal hair stylist',
+    'Black hair stylist Montreal',
+    'braider Montreal',
     'braids Montreal',
+    'box braids Montreal',
+    'knotless braids Montreal',
     'locs Montreal',
-    'dreads Montreal',
+    'loc retwist Montreal',
+    'twists Montreal',
     'natural hair Montreal',
     'hair extensions Montreal',
-    'salon tresses Montréal',
+    'hair salon Montreal',
+    'coiffeuse Montréal',
+    'tresses Montréal',
+    'salon de coiffure Montréal',
   ],
   alternates: {
     canonical: 'https://www.liinkeahair.com',
+    languages: {
+      'en-CA': 'https://www.liinkeahair.com',
+      'fr-CA': 'https://www.liinkeahair.com',
+    },
   },
   icons: {
     icon: '/og-image.jpg',
     apple: '/og-image.jpg',
   },
   openGraph: {
-    title: 'Liinkea Hair | Premium Hair Studio Montreal',
-    description: 'Luxury braids, locs, twists and hair treatments in Montreal.',
+    title: 'Liinkea Hair | Hair Stylist in Montreal',
+    description:
+      'Premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care.',
     url: 'https://www.liinkeahair.com',
     siteName: 'Liinkea Hair',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'Liinkea Hair Studio Montreal' }],
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'Liinkea Hair — hair stylist in Montreal' }],
     type: 'website',
     locale: 'en_CA',
+    alternateLocale: ['fr_CA'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Liinkea Hair | Premium Hair Studio Montreal',
-    description: 'Luxury braids, locs, twists and hair treatments in Montreal.',
+    title: 'Liinkea Hair | Hair Stylist in Montreal',
+    description:
+      'Premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care.',
     images: ['/og-image.jpg'],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      'max-image-preview': 'large',
+      'max-snippet': -1,
+      'max-video-preview': -1,
+    },
   },
 }
 
 const localBusinessSchema = {
   '@context': 'https://schema.org',
   '@type': 'HairSalon',
+  '@id': 'https://www.liinkeahair.com/#business',
   name: 'Liinkea Hair',
+  alternateName: 'Liinkeahair',
   url: 'https://www.liinkeahair.com',
   image: 'https://www.liinkeahair.com/og-image.jpg',
-  description: 'Luxury braids, locs, twists and hair treatments in Montreal.',
+  logo: 'https://www.liinkeahair.com/og-image.jpg',
+  description:
+    'Premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care.',
   address: {
     '@type': 'PostalAddress',
     addressLocality: 'Montreal',
@@ -75,11 +114,34 @@ const localBusinessSchema = {
     latitude: 45.5017,
     longitude: -73.5673,
   },
+  areaServed: {
+    '@type': 'City',
+    name: 'Montreal',
+  },
   priceRange: '$$',
+  currenciesAccepted: 'CAD',
+  knowsLanguage: ['en', 'fr'],
   sameAs: [
     'https://www.instagram.com/liinkeahair',
     'https://www.facebook.com/liinkeahair',
   ],
+  hasOfferCatalog: {
+    '@type': 'OfferCatalog',
+    name: 'Hair Services',
+    itemListElement: [
+      'Braids',
+      'Knotless Braids',
+      'Box Braids',
+      'Locs & Loc Retwist',
+      'Twists',
+      'Hair Extensions',
+      'Natural Hair Care',
+      'Wash & Treatment',
+    ].map((service) => ({
+      '@type': 'Offer',
+      itemOffered: { '@type': 'Service', name: service },
+    })),
+  },
 }
 
 export default function RootLayout({
