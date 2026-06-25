@@ -3,13 +3,13 @@ import ServicesPage from '@/components/services-page'
 
 export const metadata: Metadata = {
   title: 'Services',
-  description: 'Browse all hair services at Liinkea Hair — dreads, retwist, braids, extensions, natural hair, wash, and colour in Montreal.',
+  description: 'Browse all hair services at LiinkeaHair — dreads, retwist, braids, extensions, natural hair, wash, and colour by a Montreal hair stylist.',
   alternates: {
     canonical: 'https://www.liinkeahair.com/services',
   },
   openGraph: {
-    title: 'Services | Liinkea Hair',
-    description: 'Browse all hair services at Liinkea Hair — dreads, retwist, braids, extensions, natural hair, wash, and colour in Montreal.',
+    title: 'Services | LiinkeaHair',
+    description: 'Browse all hair services at LiinkeaHair — dreads, retwist, braids, extensions, natural hair, wash, and colour by a Montreal hair stylist.',
     url: 'https://www.liinkeahair.com/services',
   },
 }

@@ -2,8 +2,8 @@ import type { Metadata } from 'next'
 import { HomeClient } from "@/components/home/home-client"
 
 export const metadata: Metadata = {
-  title: 'Liinkea Hair | Premium Hair Studio Montreal',
-  description: 'Luxury braids, locs, twists and hair treatments in Montreal. Book your premium hair experience today with Liinkea Hair.',
+  title: 'LiinkeaHair | Hair Stylist in Montreal',
+  description: 'LiinkeaHair is a premium hair stylist in Montreal offering braids, locs, twists, extensions and natural hair care. Book your appointment with LiinkeaHair today.',
   alternates: {
     canonical: 'https://www.liinkeahair.com',
   },
