@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import BookingPage from '@/components/booking-page'
+import BookingComingSoon from '@/components/booking-coming-soon'
 
 export const metadata: Metadata = {
   title: 'Book an Appointment',
@@ -14,6 +15,13 @@ export const metadata: Metadata = {
   },
 }
 
+// Bookings open July 10, 2025 (Montreal time — UTC-4)
+const BOOKING_OPEN_DATE = new Date('2025-07-10T00:00:00-04:00')
+
 export default function Page() {
+  const now = new Date()
+  if (now < BOOKING_OPEN_DATE) {
+    return <BookingComingSoon openDate={BOOKING_OPEN_DATE} />
+  }
   return <BookingPage />
 }
