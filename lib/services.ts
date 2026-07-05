@@ -33,6 +33,7 @@ export interface Service {
 export const services: Service[] = [
   // ─────────────────────────────────────────
   // DREADS — DÉPÔT 40$
+  // Retouches Dreads: 2H  |  Detox: 1H30  (per price list images)
   // ─────────────────────────────────────────
   {
     id: "retwist-simple",
@@ -43,7 +44,7 @@ export const services: Service[] = [
       en: "Loc retouch with a simple style. Wash included.",
     },
     priceFrom: 70,
-    duration: "2-3h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
     featured: true,
@@ -59,7 +60,7 @@ export const services: Service[] = [
       en: "Loc retouch finished with 2 strand twists. Wash included.",
     },
     priceFrom: 80,
-    duration: "2-3h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -72,7 +73,7 @@ export const services: Service[] = [
       en: "Loc retouch with an exclusive, trend-driven style. Wash included.",
     },
     priceFrom: 110,
-    duration: "3-4h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -85,7 +86,7 @@ export const services: Service[] = [
       en: "Interlock technique for long-lasting hold. Wash included.",
     },
     priceFrom: 90,
-    duration: "3-4h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
     featured: true,
@@ -101,7 +102,7 @@ export const services: Service[] = [
       en: "Interlock with a simple style. Wash included.",
     },
     priceFrom: 100,
-    duration: "3-4h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -114,7 +115,7 @@ export const services: Service[] = [
       en: "Interlock finished with 2 strand twists. Wash included.",
     },
     priceFrom: 110,
-    duration: "3-4h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -127,7 +128,7 @@ export const services: Service[] = [
       en: "Interlock with an exclusive, trend-driven style. Wash included.",
     },
     priceFrom: 130,
-    duration: "4-5h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -140,7 +141,7 @@ export const services: Service[] = [
       en: "Style your locs into barrels or braids (no retwist)",
     },
     priceFrom: 40,
-    duration: "1-2h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -153,7 +154,7 @@ export const services: Service[] = [
       en: "Professional wash for your locs",
     },
     priceFrom: 35,
-    duration: "30-45min",
+    duration: "45min",
     depositRequired: true,
     depositAmount: 35,
   },
@@ -167,13 +168,14 @@ export const services: Service[] = [
     },
     priceFrom: 70,
     priceTo: 120,
-    duration: "1-2h",
+    duration: "1.5h",
     depositRequired: true,
     depositAmount: 40,
   },
 
   // ─────────────────────────────────────────
   // DÉBUTER TES DREADS — DÉPÔT 30$ (consultation obligatoire)
+  // Débuter: 3H  (per price list images)
   // ─────────────────────────────────────────
   {
     id: "start-dreads-consultation",
@@ -184,7 +186,7 @@ export const services: Service[] = [
       en: "Mandatory consultation to start your locs. The consultation deposit is deducted from the final price when you accept and book your starter appointment.",
     },
     priceFrom: 30,
-    duration: "30min",
+    duration: "3h",
     depositRequired: true,
     depositAmount: 30,
     bestFor: { fr: "Nouveaux dreads", en: "New locs" },
@@ -195,6 +197,9 @@ export const services: Service[] = [
 
   // ─────────────────────────────────────────
   // CHEVEUX NATUREL — DÉPÔT 30$
+  // Tresse simple: 1H30  |  Single/Twist: 2H  |  Lavage: 45min
+  // Lavage x Blowdry: 1H30  |  Lavage x Silk press: 2H30
+  // Detox LK: 3H  |  Couper pointes: 1H  (per price list images)
   // ─────────────────────────────────────────
   {
     id: "simple-braids-2-6",
@@ -205,7 +210,7 @@ export const services: Service[] = [
       en: "2 to 6 simple braids on natural hair. Price may vary based on length.",
     },
     priceFrom: 40,
-    duration: "1-2h",
+    duration: "1.5h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -218,7 +223,7 @@ export const services: Service[] = [
       en: "8 to 10 simple braids on natural hair. Price may vary based on length.",
     },
     priceFrom: 75,
-    duration: "2-3h",
+    duration: "1.5h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -231,7 +236,7 @@ export const services: Service[] = [
       en: "Braids with custom design. Price based on the requested design.",
     },
     priceFrom: 60,
-    duration: "2-4h",
+    duration: "1.5h",
     depositRequired: true,
     depositAmount: 30,
     bestFor: { fr: "Design personnalisé", en: "Custom design" },
@@ -245,7 +250,7 @@ export const services: Service[] = [
       en: "Singles or twists on natural hair. Price may vary based on length.",
     },
     priceFrom: 100,
-    duration: "3-5h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 30,
     featured: true,
@@ -261,7 +266,7 @@ export const services: Service[] = [
       en: "Professional wash for natural hair",
     },
     priceFrom: 35,
-    duration: "30-45min",
+    duration: "45min",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -274,7 +279,7 @@ export const services: Service[] = [
       en: "Wash with professional blow dry",
     },
     priceFrom: 50,
-    duration: "1h",
+    duration: "1.5h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -287,7 +292,7 @@ export const services: Service[] = [
       en: "Wash followed by a silky, shiny silk press",
     },
     priceFrom: 90,
-    duration: "1.5-2h",
+    duration: "2.5h",
     depositRequired: true,
     depositAmount: 30,
     featured: true,
@@ -303,7 +308,7 @@ export const services: Service[] = [
       en: "Wash with our signature Crown Refresh treatment",
     },
     priceFrom: 120,
-    duration: "1.5-2h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -330,7 +335,7 @@ export const services: Service[] = [
       en: "Deep detox for natural hair",
     },
     priceFrom: 80,
-    duration: "1-1.5h",
+    duration: "3h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -344,7 +349,7 @@ export const services: Service[] = [
     },
     priceFrom: 10,
     priceTo: 20,
-    duration: "15-30min",
+    duration: "1h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -357,7 +362,7 @@ export const services: Service[] = [
       en: "Haircut. Price based on the requested cut.",
     },
     priceFrom: 50,
-    duration: "30min-1h",
+    duration: "1h",
     depositRequired: true,
     depositAmount: 30,
   },
@@ -374,7 +379,7 @@ export const services: Service[] = [
       en: "Color with bleaching. Starting at $100+. Price on request.",
     },
     priceFrom: 100,
-    duration: "3-4h",
+    duration: "3h",
     depositRequired: true,
     depositAmount: 50,
     bestFor: { fr: "Couleurs vives", en: "Vibrant colors" },
@@ -388,13 +393,14 @@ export const services: Service[] = [
       en: "Base color on natural hair. Starting at $80. Price on request.",
     },
     priceFrom: 80,
-    duration: "2-3h",
+    duration: "2h",
     depositRequired: true,
     depositAmount: 50,
   },
 
   // ─────────────────────────────────────────
   // EXTENSIONS (Boho, Fulani, Knotless) — DÉPÔT 40$
+  // Entire category: 5H  (per price list images)
   // ─────────────────────────────────────────
   {
     id: "crochet",
@@ -405,7 +411,7 @@ export const services: Service[] = [
       en: "Crochet install for a natural look",
     },
     priceFrom: 100,
-    duration: "2-3h",
+    duration: "5h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -418,7 +424,7 @@ export const services: Service[] = [
       en: "Two feed-in braids with progressive extensions",
     },
     priceFrom: 75,
-    duration: "1-2h",
+    duration: "5h",
     depositRequired: true,
     depositAmount: 40,
     featured: true,
@@ -433,7 +439,7 @@ export const services: Service[] = [
     },
     priceFrom: 120,
     priceTo: 150,
-    duration: "2-3h",
+    duration: "5h",
     depositRequired: true,
     depositAmount: 40,
     options: [
@@ -453,7 +459,7 @@ export const services: Service[] = [
       en: "Feed-in braids with elegant ponytail",
     },
     priceFrom: 120,
-    duration: "2-3h",
+    duration: "5h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -466,7 +472,7 @@ export const services: Service[] = [
       en: "Iconic side-swept braids",
     },
     priceFrom: 140,
-    duration: "3-4h",
+    duration: "5h",
     depositRequired: true,
     depositAmount: 40,
     featured: true,
@@ -480,7 +486,7 @@ export const services: Service[] = [
       en: "Knotless braids — small, medium, or large",
     },
     priceFrom: 160,
-    duration: "4-7h",
+    duration: "5h",
     depositRequired: true,
     depositAmount: 40,
     featured: true,
@@ -488,6 +494,7 @@ export const services: Service[] = [
 
   // ─────────────────────────────────────────
   // EXTENSIONS (Leave-out) — DÉPÔT 40$
+  // Leave-out category: 3H30  (per price list images)
   // ─────────────────────────────────────────
   {
     id: "leave-out",
@@ -498,7 +505,7 @@ export const services: Service[] = [
       en: "Full install with leave-out",
     },
     priceFrom: 165,
-    duration: "2-3h",
+    duration: "3.5h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -511,7 +518,7 @@ export const services: Service[] = [
       en: "Weave installation by row",
     },
     priceFrom: 20,
-    duration: "20-30min",
+    duration: "30min",
     depositRequired: false,
     depositAmount: 0,
     bestFor: { fr: "Par rangée", en: "Per row" },
@@ -525,7 +532,7 @@ export const services: Service[] = [
       en: "Silky and elegant ponytail",
     },
     priceFrom: 120,
-    duration: "1-1.5h",
+    duration: "3.5h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -538,7 +545,7 @@ export const services: Service[] = [
       en: "Base preparation for weave installation",
     },
     priceFrom: 40,
-    duration: "1h",
+    duration: "3.5h",
     depositRequired: true,
     depositAmount: 40,
   },
@@ -570,8 +577,9 @@ export const services: Service[] = [
     depositAmount: 30,
     bestFor: { fr: "Nouveaux clients", en: "New clients" },
   },
+
   // ─────────────────────────────────────────
-  // LAVAGE — DÉPÔT 35$ (dreads) / 30$ (cheveux naturel)
+  // LAVAGE — standalone category
   // ─────────────────────────────────────────
   {
     id: "lavage-dreads",
@@ -582,7 +590,7 @@ export const services: Service[] = [
       en: "Professional wash for your locs",
     },
     priceFrom: 35,
-    duration: "30-45min",
+    duration: "45min",
     depositRequired: true,
     depositAmount: 35,
   },
@@ -595,7 +603,7 @@ export const services: Service[] = [
       en: "Professional wash for natural hair",
     },
     priceFrom: 35,
-    duration: "30-45min",
+    duration: "45min",
     depositRequired: true,
     depositAmount: 30,
   },
