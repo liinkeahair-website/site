@@ -15,8 +15,8 @@ export const metadata: Metadata = {
   },
 }
 
-// Bookings open July 10, 2025 (Montreal time — UTC-4)
-const BOOKING_OPEN_DATE = new Date('2025-07-10T00:00:00-04:00')
+// Bookings open July 10, 2026 (Montreal time — UTC-4)
+const BOOKING_OPEN_DATE = new Date('2026-07-10T00:00:00-04:00')
 
 export default function Page() {
   const now = new Date()
