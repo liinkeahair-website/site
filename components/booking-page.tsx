@@ -241,10 +241,10 @@ export default function BookingPage() {
     }
   }
 
-  // Disable dates before opening (June 10 2026), Sundays, Mondays,
+  // Disable dates before opening (July 10 2026), Sundays, Mondays,
   // and any date where every slot would be within the 16-hour advance booking window.
   const disabledDays = (date: Date) => {
-    const openingDate = new Date("2026-06-10")
+    const openingDate = new Date("2026-07-10")
     openingDate.setHours(0, 0, 0, 0)
     const day = date.getDay()
     if (date < openingDate || day === 0 || day === 1) return true

@@ -22,31 +22,84 @@ function LoginForm() {
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [needsConfirmation, setNeedsConfirmation] = useState(false)
+  const [info, setInfo] = useState<string | null>(null)
+  const [resending, setResending] = useState(false)
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
     setLoading(true)
     setError(null)
+    setInfo(null)
+    setNeedsConfirmation(false)
 
     const supabase = createClient()
     if (!supabase) {
-      setError(language === "fr" ? "Authentification non configurée." : "Authentication is not configured.")
+      setError(t("auth.error.notConfigured"))
       setLoading(false)
       return
     }
     const { error } = await supabase.auth.signInWithPassword({
-      email,
+      email: email.trim().toLowerCase(),
       password,
     })
 
     if (error) {
-      setError(t("auth.error.invalid"))
+      // Surface the specific cause instead of collapsing everything into
+      // "invalid credentials" — this is what makes per-user login issues
+      // (e.g. unconfirmed email) diagnosable.
+      const msg = (error.message || "").toLowerCase()
+      const code = (error as { code?: string }).code || ""
+
+      if (msg.includes("email not confirmed") || code === "email_not_confirmed") {
+        setNeedsConfirmation(true)
+        setError(t("auth.error.unconfirmed"))
+      } else if (error.status === 429 || code === "over_request_rate_limit") {
+        setError(t("auth.error.rateLimit"))
+      } else if (msg.includes("invalid login credentials") || code === "invalid_credentials") {
+        setError(t("auth.error.invalid"))
+      } else {
+        // Log the raw error so unexpected cases can be diagnosed from logs.
+        console.log("[v0] Login error:", error.status, code, error.message)
+        setError(t("auth.error.generic"))
+      }
       setLoading(false)
       return
     }
 
     router.push(redirect)
     router.refresh()
+  }
+
+  const handleResendConfirmation = async () => {
+    setResending(true)
+    setInfo(null)
+    setError(null)
+
+    const supabase = createClient()
+    if (!supabase) {
+      setError(t("auth.error.notConfigured"))
+      setResending(false)
+      return
+    }
+
+    const { error } = await supabase.auth.resend({
+      type: "signup",
+      email: email.trim().toLowerCase(),
+    })
+
+    if (error) {
+      if (error.status === 429) {
+        setError(t("auth.error.rateLimit"))
+      } else {
+        console.log("[v0] Resend confirmation error:", error.status, error.message)
+        setError(t("auth.error.generic"))
+      }
+    } else {
+      setNeedsConfirmation(false)
+      setInfo(t("auth.confirmationSent"))
+    }
+    setResending(false)
   }
 
   return (
@@ -69,7 +122,33 @@ function LoginForm() {
         <form onSubmit={handleLogin} className="space-y-4">
           {error && (
             <Alert variant="destructive">
-              <AlertDescription>{error}</AlertDescription>
+              <AlertDescription>
+                {error}
+                {needsConfirmation && (
+                  <Button
+                    type="button"
+                    variant="link"
+                    className="h-auto p-0 mt-2 block text-left underline"
+                    onClick={handleResendConfirmation}
+                    disabled={resending}
+                  >
+                    {resending ? (
+                      <span className="flex items-center">
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        {t("common.loading")}
+                      </span>
+                    ) : (
+                      t("auth.resendConfirmation")
+                    )}
+                  </Button>
+                )}
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {info && (
+            <Alert>
+              <AlertDescription>{info}</AlertDescription>
             </Alert>
           )}
           

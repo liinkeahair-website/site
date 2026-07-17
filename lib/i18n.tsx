@@ -209,10 +209,26 @@ export const translations: Translations = {
   "auth.hasAccount": { fr: "Déjà un compte?", en: "Already have an account?" },
   "auth.loginSuccess": { fr: "Connexion réussie!", en: "Login successful!" },
   "auth.signupSuccess": { fr: "Inscription réussie! Vérifiez votre courriel.", en: "Sign up successful! Check your email." },
-  "auth.error.invalid": { fr: "Identifiants invalides", en: "Invalid credentials" },
+  "auth.error.invalid": { fr: "Courriel ou mot de passe incorrect", en: "Incorrect email or password" },
   "auth.error.email": { fr: "Courriel invalide", en: "Invalid email" },
   "auth.error.password": { fr: "Mot de passe trop court (min 6 caractères)", en: "Password too short (min 6 characters)" },
   "auth.error.passwordMatch": { fr: "Les mots de passe ne correspondent pas", en: "Passwords don't match" },
+  "auth.error.unconfirmed": {
+    fr: "Votre courriel n'est pas encore confirmé. Vérifiez votre boîte de réception (et vos indésirables).",
+    en: "Your email is not confirmed yet. Please check your inbox (and spam folder).",
+  },
+  "auth.error.rateLimit": {
+    fr: "Trop de tentatives. Veuillez réessayer dans quelques minutes.",
+    en: "Too many attempts. Please try again in a few minutes.",
+  },
+  "auth.error.notConfigured": { fr: "Authentification non configurée.", en: "Authentication is not configured." },
+  "auth.error.generic": { fr: "Une erreur est survenue. Veuillez réessayer.", en: "Something went wrong. Please try again." },
+  "auth.resendConfirmation": { fr: "Renvoyer le courriel de confirmation", en: "Resend confirmation email" },
+  "auth.confirmationSent": {
+    fr: "Courriel de confirmation envoyé! Vérifiez votre boîte de réception.",
+    en: "Confirmation email sent! Check your inbox.",
+  },
+  "auth.forgotPassword": { fr: "Mot de passe oublié?", en: "Forgot password?" },
 }
 
 interface LanguageContextType {
