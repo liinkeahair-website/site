@@ -17,21 +17,29 @@ interface BookingEmailData {
   depositPaid: boolean
   notes?: string | null
   bookingId: string
+  staffEmail?: string | null
+  staffName?: string | null
 }
 
 function formatCurrency(cents: number) {
   return `$${(cents / 100).toFixed(2)} CAD`
 }
 
-function bookingHtml(d: BookingEmailData, audience: "client" | "admin") {
+function bookingHtml(d: BookingEmailData, audience: "client" | "admin" | "worker") {
   const heading =
     audience === "client"
       ? "Your booking is confirmed"
+      : audience === "worker"
+      ? "You have a new appointment"
       : "New booking received"
   const greeting =
     audience === "client"
       ? `Hi ${d.clientName.split(" ")[0]},`
+      : audience === "worker"
+      ? `Hi ${d.staffName?.split(" ")[0] ?? ""},`
       : `New booking from ${d.clientName}`
+
+  const showClientDetails = audience === "admin" || audience === "worker"
 
   return `<!doctype html>
 <html><body style="font-family:Helvetica,Arial,sans-serif;background:#faf8f4;padding:24px;color:#2a2a2a;">
@@ -45,7 +53,7 @@ function bookingHtml(d: BookingEmailData, audience: "client" | "admin") {
       <tr><td style="padding:8px 0;color:#888;">Time</td><td style="padding:8px 0;text-align:right;">${d.bookingTime}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Total</td><td style="padding:8px 0;text-align:right;">${formatCurrency(d.servicePriceCents)}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Deposit</td><td style="padding:8px 0;text-align:right;">${formatCurrency(d.depositCents)} ${d.depositPaid ? "(paid)" : "(unpaid)"}</td></tr>
-      ${audience === "admin" ? `<tr><td style="padding:8px 0;color:#888;">Client</td><td style="padding:8px 0;text-align:right;">${d.clientName}</td></tr>
+      ${showClientDetails ? `<tr><td style="padding:8px 0;color:#888;">Client</td><td style="padding:8px 0;text-align:right;">${d.clientName}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;text-align:right;">${d.clientEmail}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;text-align:right;">${d.clientPhone || "—"}</td></tr>` : ""}
       ${d.notes ? `<tr><td style="padding:8px 0;color:#888;">Notes</td><td style="padding:8px 0;text-align:right;">${d.notes}</td></tr>` : ""}
@@ -63,24 +71,42 @@ export async function sendBookingEmails(data: BookingEmailData) {
   }
 
   try {
-    // Client confirmation
-    await resend.emails.send({
-      from: FROM_ADDRESS,
-      to: data.clientEmail,
-      subject: `Booking confirmation — ${data.serviceName}`,
-      html: bookingHtml(data, "client"),
-    })
+    const sends: Promise<unknown>[] = []
 
-    // Admin notification
-    if (ADMIN_EMAIL) {
-      await resend.emails.send({
+    // 1. Client confirmation
+    sends.push(
+      resend.emails.send({
+        from: FROM_ADDRESS,
+        to: data.clientEmail,
+        subject: `Booking confirmation — ${data.serviceName}`,
+        html: bookingHtml(data, "client"),
+      })
+    )
+
+    // 2. Admin (owner) notification — always goes to liinkea_hair@hotmail.com
+    sends.push(
+      resend.emails.send({
         from: FROM_ADDRESS,
         to: ADMIN_EMAIL,
         subject: `New booking: ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
         html: bookingHtml(data, "admin"),
       })
+    )
+
+    // 3. Worker notification — only if the booked worker has an email and it
+    //    differs from the admin address (avoid duplicate inbox for the owner).
+    if (data.staffEmail && data.staffEmail.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+      sends.push(
+        resend.emails.send({
+          from: FROM_ADDRESS,
+          to: data.staffEmail,
+          subject: `New appointment: ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
+          html: bookingHtml(data, "worker"),
+        })
+      )
     }
 
+    await Promise.all(sends)
     return { sent: true }
   } catch (error) {
     console.error("[v0] Email send failed:", error)

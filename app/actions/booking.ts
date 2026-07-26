@@ -215,6 +215,22 @@ export async function createBooking(data: BookingFormData) {
   }
 
   if (booking) {
+    // Look up the assigned worker's email and name from their profile so we
+    // can send them a personal appointment notification.
+    let staffEmail: string | null = null
+    let staffName: string | null = null
+    if (data.staffId) {
+      const { data: staffProfile } = await admin
+        .from("profiles")
+        .select("email, first_name, last_name")
+        .eq("staff_id", data.staffId)
+        .single()
+      if (staffProfile) {
+        staffEmail = staffProfile.email ?? null
+        staffName = [staffProfile.first_name, staffProfile.last_name].filter(Boolean).join(" ") || null
+      }
+    }
+
     await sendBookingEmails({
       bookingId: booking.id,
       clientName: data.clientName,
@@ -227,6 +243,8 @@ export async function createBooking(data: BookingFormData) {
       depositCents: skipDeposit ? 0 : (data.depositAmount ?? 0),
       depositPaid: skipDeposit,
       notes: data.notes,
+      staffEmail,
+      staffName,
     })
   }
 
