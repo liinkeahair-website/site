@@ -17,7 +17,7 @@ import {
   Menu,
   Scissors,
 } from "lucide-react"
-import { NotificationBell } from "@/components/admin/notification-bell"
+import { NotificationBell, NotificationProvider } from "@/components/admin/notification-bell"
 
 type NavItem = {
   href: string
@@ -61,6 +61,7 @@ export function AdminShell({ children, isSuperAdmin, isStaff }: AdminShellProps)
   )
 
   return (
+    <NotificationProvider>
     <div className="min-h-screen bg-background flex">
       {/* Sidebar */}
       <aside
@@ -153,5 +154,6 @@ export function AdminShell({ children, isSuperAdmin, isStaff }: AdminShellProps)
         <main className="flex-1 p-6">{children}</main>
       </div>
     </div>
+    </NotificationProvider>
   )
 }
