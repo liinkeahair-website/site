@@ -21,8 +21,18 @@ function getEmailConfig() {
       "Set RESEND_FROM_EMAIL to a verified domain address (e.g. noreply@liinkeahair.com)."
     )
   }
-  const adminEmail = process.env.ADMIN_EMAIL || "liinkea_hair@hotmail.com"
-  return { fromAddress, adminEmail }
+  // The owner's Hotmail is ALWAYS notified. Any ADMIN_EMAIL env value (which may
+  // be a comma-separated list) is added on top and de-duplicated. This way the
+  // owner keeps getting notifications even if the env var points elsewhere.
+  const OWNER_EMAIL = "liinkea_hair@hotmail.com"
+  const envAdmins = (process.env.ADMIN_EMAIL || "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean)
+  const adminEmails = Array.from(
+    new Set([OWNER_EMAIL, ...envAdmins].map((e) => e.toLowerCase()))
+  )
+  return { fromAddress, adminEmails }
 }
 
 interface BookingEmailData {
@@ -92,11 +102,11 @@ export async function sendBookingEmails(data: BookingEmailData) {
     return { sent: false, reason: "no-resend-key" }
   }
 
-  const { fromAddress: FROM_ADDRESS, adminEmail: ADMIN_EMAIL } = getEmailConfig()
+  const { fromAddress: FROM_ADDRESS, adminEmails } = getEmailConfig()
 
   console.log("[v0:email] Sending booking emails for booking", data.bookingId, {
     from: FROM_ADDRESS,
-    adminTo: ADMIN_EMAIL,
+    adminTo: adminEmails,
     clientTo: data.clientEmail,
     staffTo: data.staffEmail ?? "none",
     staffName: data.staffName ?? "none",
@@ -109,24 +119,25 @@ export async function sendBookingEmails(data: BookingEmailData) {
 
   // Helper that sends one email and captures success/failure individually
   // so a failed client email doesn't block the admin notification.
-  async function trySend(to: string, subject: string, html: string, audience: string) {
+  async function trySend(to: string | string[], subject: string, html: string, audience: string) {
+    const label = Array.isArray(to) ? to.join(", ") : to
     try {
       const res = await resend!.emails.send({ from: FROM_ADDRESS, to, subject, html })
       // Resend returns { data, error } — must check res.error, not just catch
       const resTyped = res as unknown as { data?: { id?: string }; error?: { message?: string; name?: string } }
       if (resTyped.error) {
         const msg = resTyped.error.message ?? resTyped.error.name ?? "unknown resend error"
-        console.error(`[v0:email] Resend rejected (${audience}) to ${to}: ${msg}`, resTyped.error)
-        results.push({ to, ok: false, error: msg })
+        console.error(`[v0:email] Resend rejected (${audience}) to ${label}: ${msg}`, resTyped.error)
+        results.push({ to: label, ok: false, error: msg })
       } else {
         const id = resTyped.data?.id
-        console.log(`[v0:email] Sent (${audience}) to ${to} — id: ${id}`)
-        results.push({ to, ok: true })
+        console.log(`[v0:email] Sent (${audience}) to ${label} — id: ${id}`)
+        results.push({ to: label, ok: true })
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      console.error(`[v0:email] Exception (${audience}) to ${to}:`, msg)
-      results.push({ to, ok: false, error: msg })
+      console.error(`[v0:email] Exception (${audience}) to ${label}:`, msg)
+      results.push({ to: label, ok: false, error: msg })
     }
   }
 
@@ -138,17 +149,18 @@ export async function sendBookingEmails(data: BookingEmailData) {
     "client"
   )
 
-  // 2. Admin (owner) notification — always goes to liinkea_hair@hotmail.com
+  // 2. Admin (owner) notification — sent to every admin recipient (Hotmail is
+  //    always included). A single send with multiple "to" addresses.
   await trySend(
-    ADMIN_EMAIL,
+    adminEmails,
     `Nouvelle réservation : ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
     bookingHtml(data, "admin"),
     "admin"
   )
 
-  // 3. Worker notification — only if the booked worker has an email and it
-  //    differs from the admin address (avoid duplicate inbox for the owner).
-  if (data.staffEmail && data.staffEmail.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+  // 3. Worker notification — only if the booked worker has an email and it is
+  //    not already one of the admin recipients (avoid a duplicate inbox).
+  if (data.staffEmail && !adminEmails.includes(data.staffEmail.toLowerCase())) {
     await trySend(
       data.staffEmail,
       `Nouveau rendez-vous : ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
