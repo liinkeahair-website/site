@@ -12,6 +12,11 @@ import { StaffShell } from "@/components/staff/staff-shell"
 export const metadata: Metadata = {
   title: "Liinkea Staff",
   description: "Staff portal for Liinkea Hair stylists",
+  robots: {
+    index: false,
+    follow: false,
+    googleBot: { index: false, follow: false },
+  },
   other: {
     "mobile-web-app-capable": "yes",
     "apple-mobile-web-app-capable": "yes",
