@@ -183,6 +183,19 @@ export async function createBooking(data: BookingFormData) {
   // Use admin client for insert to bypass RLS for guest bookings
   const admin = createAdminClient()
 
+  // Clean up stale pending bookings for the same slot before inserting.
+  // A pending booking older than 30 minutes means the client abandoned the
+  // Stripe checkout — it should not permanently block the slot.
+  const staleThreshold = new Date(Date.now() - 30 * 60 * 1000).toISOString()
+  await admin
+    .from("bookings")
+    .delete()
+    .eq("staff_id", data.staffId)
+    .eq("booking_date", data.bookingDate)
+    .eq("booking_time", data.bookingTime)
+    .eq("status", "pending")
+    .lt("created_at", staleThreshold)
+
   const { data: booking, error } = await admin
     .from("bookings")
     .insert({
