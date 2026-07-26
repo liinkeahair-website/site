@@ -46,6 +46,9 @@ export default function AdminCalendarPage() {
   const fr = language === "fr"
 
   const [currentDate, setCurrentDate] = useState(new Date())
+  // "week" shows the 7-day week grid; "day" shows a single day's full schedule.
+  const [view, setView] = useState<"week" | "day">("week")
+  const [selectedDay, setSelectedDay] = useState<Date | null>(null)
   const [bookings, setBookings] = useState<CalendarBooking[]>([])
   const [staffMap, setStaffMap] = useState<Record<string, Staff>>({})
   const [staffList, setStaffList] = useState<Staff[]>([])
@@ -71,18 +74,33 @@ export default function AdminCalendarPage() {
   const [rsWarning, setRsWarning] = useState<"outside_availability" | "override_unavailable" | null>(null)
   const [rsError, setRsError] = useState<string | null>(null)
 
-  // Merge both data fetches into one effect — staff is stable, bookings depend on month
+  // Returns the Sunday that starts the week containing `d`.
+  function startOfWeek(d: Date) {
+    const s = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+    s.setDate(s.getDate() - s.getDay())
+    return s
+  }
+
+  // The 7 Date objects for the currently displayed week.
+  function getWeekDays() {
+    const start = startOfWeek(currentDate)
+    return Array.from({ length: 7 }, (_, i) => {
+      const day = new Date(start)
+      day.setDate(start.getDate() + i)
+      return day
+    })
+  }
+
+  // Merge both data fetches into one effect — staff is stable, bookings depend on the visible week
   const staffLoaded = useState(false)
   useEffect(() => {
-    const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
-    const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
+    const week = getWeekDays()
+    const start = week[0]
+    const end = week[6]
 
     setLoading(true)
 
-    const bookingsPromise = getCalendarBookings(
-      localDateStr(startOfMonth),
-      localDateStr(endOfMonth)
-    )
+    const bookingsPromise = getCalendarBookings(localDateStr(start), localDateStr(end))
 
     const staffPromise = staffLoaded[0] ? Promise.resolve(null) : getStaff()
 
@@ -100,9 +118,8 @@ export default function AdminCalendarPage() {
   }, [currentDate]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function refreshGrid() {
-    const startOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1)
-    const endOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
-    const result = await getCalendarBookings(localDateStr(startOfMonth), localDateStr(endOfMonth))
+    const week = getWeekDays()
+    const result = await getCalendarBookings(localDateStr(week[0]), localDateStr(week[6]))
     if (result.data) setBookings(result.data)
   }
 
@@ -136,26 +153,35 @@ export default function AdminCalendarPage() {
     })
   }, [rsStaffId, rsDate, rescheduleOpen])
 
-  function getDaysInMonth() {
-    const year = currentDate.getFullYear()
-    const month = currentDate.getMonth()
-    const firstDay = new Date(year, month, 1)
-    const lastDay = new Date(year, month + 1, 0)
-    const daysInMonth = lastDay.getDate()
-    const startingDay = firstDay.getDay()
-    const days: (number | null)[] = []
-    for (let i = 0; i < startingDay; i++) days.push(null)
-    for (let i = 1; i <= daysInMonth; i++) days.push(i)
-    return days
+  // All bookings for a given Date, sorted by start time.
+  function getBookingsForDate(date: Date) {
+    const dateStr = localDateStr(date)
+    return bookings
+      .filter((b) => b.booking_date === dateStr)
+      .sort((a, b) => a.booking_time.localeCompare(b.booking_time))
   }
 
-  function getBookingsForDay(day: number) {
-    const dateStr = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-    return bookings.filter((b) => b.booking_date === dateStr)
+  function navigateWeek(direction: number) {
+    const next = new Date(currentDate)
+    next.setDate(next.getDate() + direction * 7)
+    setCurrentDate(next)
   }
 
-  function navigateMonth(direction: number) {
-    setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + direction, 1))
+  function navigateDay(direction: number) {
+    if (!selectedDay) return
+    const next = new Date(selectedDay)
+    next.setDate(next.getDate() + direction)
+    setSelectedDay(next)
+    setCurrentDate(next)
+  }
+
+  function openDayView(date: Date) {
+    setSelectedDay(date)
+    setView("day")
+  }
+
+  function isSameDay(a: Date, b: Date) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
   }
 
   async function handleStatusChange(bookingId: string, status: string) {
@@ -233,17 +259,34 @@ export default function AdminCalendarPage() {
     ? ["Dim","Lun","Mar","Mer","Jeu","Ven","Sam"]
     : ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"]
 
+  const dayNamesLong = fr
+    ? ["Dimanche","Lundi","Mardi","Mercredi","Jeudi","Vendredi","Samedi"]
+    : ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"]
+
   return (
     <div className="space-y-6">
       {/* Page header */}
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="text-2xl font-serif font-bold">
-          {fr ? "Calendrier" : "Calendar"}
-        </h1>
+      <div className="flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex items-center gap-3">
+          {view === "day" && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setView("week")}
+              className="gap-1.5"
+            >
+              <ChevronLeft className="h-4 w-4" />
+              {fr ? "Semaine" : "Week"}
+            </Button>
+          )}
+          <h1 className="text-2xl font-serif font-bold">
+            {fr ? "Calendrier" : "Calendar"}
+          </h1>
+        </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Button
             onClick={() => {
-              setCreateDefaultDate(undefined)
+              setCreateDefaultDate(view === "day" && selectedDay ? localDateStr(selectedDay) : undefined)
               setCreateOpen(true)
             }}
             className="bg-gold hover:bg-gold/90 text-charcoal font-medium"
@@ -252,103 +295,181 @@ export default function AdminCalendarPage() {
             <Plus className="h-4 w-4 mr-1.5" />
             {fr ? "Créer un rendez-vous" : "Create booking"}
           </Button>
-          <Button variant="outline" size="icon" onClick={() => navigateMonth(-1)}>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => (view === "day" ? navigateDay(-1) : navigateWeek(-1))}
+            aria-label={fr ? "Précédent" : "Previous"}
+          >
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <span className="text-lg font-medium min-w-[200px] text-center">
-            {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
+          <span className="text-base font-medium min-w-[220px] text-center">
+            {view === "day" && selectedDay
+              ? `${dayNamesLong[selectedDay.getDay()]} ${selectedDay.getDate()} ${monthNames[selectedDay.getMonth()]}`
+              : (() => {
+                  const wk = getWeekDays()
+                  const a = wk[0]
+                  const b = wk[6]
+                  const sameMonth = a.getMonth() === b.getMonth()
+                  return sameMonth
+                    ? `${a.getDate()} – ${b.getDate()} ${monthNames[a.getMonth()]} ${a.getFullYear()}`
+                    : `${a.getDate()} ${monthNames[a.getMonth()].slice(0, 3)} – ${b.getDate()} ${monthNames[b.getMonth()].slice(0, 3)} ${b.getFullYear()}`
+                })()}
           </span>
-          <Button variant="outline" size="icon" onClick={() => navigateMonth(1)}>
+          <Button
+            variant="outline"
+            size="icon"
+            onClick={() => (view === "day" ? navigateDay(1) : navigateWeek(1))}
+            aria-label={fr ? "Suivant" : "Next"}
+          >
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
       </div>
 
-      <Card>
-        <CardContent className="p-4">
-          {/* Day headers */}
-          <div className="grid grid-cols-7 gap-1 mb-2">
-            {dayNames.map((day) => (
-              <div key={day} className="text-center text-sm font-medium text-muted-foreground py-2">
-                {day}
-              </div>
-            ))}
-          </div>
+      {loading ? (
+        <Card>
+          <CardContent className="flex justify-center py-16">
+            <Loader2 className="w-6 h-6 animate-spin text-gold" />
+          </CardContent>
+        </Card>
+      ) : view === "week" ? (
+        /* ─── Weekly view ─── */
+        <Card>
+          <CardContent className="p-2 sm:p-4">
+            <div className="grid grid-cols-1 sm:grid-cols-7 gap-2">
+              {getWeekDays().map((date) => {
+                const dayBookings = getBookingsForDate(date)
+                const isToday = isSameDay(date, new Date())
+                return (
+                  <div
+                    key={date.toISOString()}
+                    className={`flex flex-col rounded-lg border ${isToday ? "ring-2 ring-gold" : ""} bg-background`}
+                  >
+                    {/* Clickable day header opens the daily view */}
+                    <button
+                      onClick={() => openDayView(date)}
+                      className="flex items-center justify-between px-2 py-2 border-b hover:bg-muted/50 transition-colors rounded-t-lg"
+                      title={fr ? "Voir la journée" : "View day"}
+                    >
+                      <span className="text-sm font-medium">
+                        <span className="text-muted-foreground">{dayNames[date.getDay()]}</span>{" "}
+                        <span className={isToday ? "text-gold" : ""}>{date.getDate()}</span>
+                      </span>
+                      {dayBookings.length > 0 && (
+                        <Badge variant="secondary" className="text-[10px] h-5 px-1.5">
+                          {dayBookings.length}
+                        </Badge>
+                      )}
+                    </button>
 
-          {/* Calendar grid */}
-          <div className="grid grid-cols-7 gap-1">
-            {getDaysInMonth().map((day, index) => {
-              const dayBookings = day ? getBookingsForDay(day) : []
-              const isToday =
-                day === new Date().getDate() &&
-                currentDate.getMonth() === new Date().getMonth() &&
-                currentDate.getFullYear() === new Date().getFullYear()
-              const dayStr = day
-                ? `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`
-                : ""
-
-              return (
-                <div
-                  key={index}
-                  className={`min-h-[100px] p-2 border rounded-lg ${day ? "bg-background" : "bg-muted/30"} ${isToday ? "ring-2 ring-gold" : ""}`}
-                >
-                  {day && (
-                    <>
-                      <div className="flex items-center justify-between mb-1">
-                        <span className={`text-sm font-medium ${isToday ? "text-gold" : ""}`}>
-                          {day}
-                        </span>
-                        {/* Quick create on this day */}
-                        <button
-                          className="opacity-0 hover:opacity-100 group-hover:opacity-100 text-muted-foreground hover:text-gold transition-opacity"
-                          onClick={() => {
-                            setCreateDefaultDate(dayStr)
-                            setCreateOpen(true)
-                          }}
-                          aria-label={fr ? "Créer un rendez-vous ce jour" : "Create booking on this day"}
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      </div>
-                      <div className="space-y-1">
-                        {dayBookings.slice(0, 3).map((booking) => {
-                          const staffMember = booking.staff_id ? staffMap[booking.staff_id] : null
-                          const isManual = booking.booking_source === "admin_manual"
-                          return (
-                            <button
-                              key={booking.id}
-                              onClick={() => handleCellClick(booking.id, booking.booking_date)}
-                              className="w-full text-left text-xs p-1 rounded text-white truncate flex items-center gap-1"
-                              style={{ backgroundColor: staffMember?.color ?? "#6B7280" }}
-                            >
-                              <span className="truncate flex-1">
-                                {booking.booking_time} - {booking.client_name.split(" ")[0]}
+                    <div className="flex-1 min-h-[120px] p-1.5 space-y-1">
+                      {dayBookings.map((booking) => {
+                        const staffMember = booking.staff_id ? staffMap[booking.staff_id] : null
+                        const isManual = booking.booking_source === "admin_manual"
+                        return (
+                          <button
+                            key={booking.id}
+                            onClick={() => handleCellClick(booking.id, booking.booking_date)}
+                            className="w-full text-left text-xs p-1.5 rounded text-white flex items-center gap-1"
+                            style={{ backgroundColor: staffMember?.color ?? "#6B7280" }}
+                          >
+                            <span className="truncate flex-1">
+                              {booking.booking_time} - {booking.client_name.split(" ")[0]}
+                            </span>
+                            {isManual && (
+                              <span
+                                className="shrink-0 text-[9px] font-bold bg-white/20 rounded px-0.5 leading-none"
+                                title={fr ? "Réservation manuelle" : "Manual booking"}
+                              >
+                                M
                               </span>
+                            )}
+                          </button>
+                        )
+                      })}
+                      {dayBookings.length === 0 && (
+                        <p className="text-[11px] text-muted-foreground text-center py-2">
+                          {fr ? "Aucun" : "None"}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      ) : (
+        /* ─── Daily view ─── */
+        selectedDay && (() => {
+          const dayBookings = getBookingsForDate(selectedDay)
+          return (
+            <Card>
+              <CardContent className="p-4 space-y-3">
+                {dayBookings.length === 0 ? (
+                  <div className="text-center py-12 text-muted-foreground">
+                    <CalendarDays className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p>{fr ? "Aucun rendez-vous ce jour." : "No appointments this day."}</p>
+                  </div>
+                ) : (
+                  <>
+                    <p className="text-sm text-muted-foreground">
+                      {dayBookings.length}{" "}
+                      {fr
+                        ? `rendez-vous${dayBookings.length > 1 ? "" : ""}`
+                        : `appointment${dayBookings.length > 1 ? "s" : ""}`}
+                    </p>
+                    {dayBookings.map((booking) => {
+                      const staffMember = booking.staff_id ? staffMap[booking.staff_id] : null
+                      const isManual = booking.booking_source === "admin_manual"
+                      return (
+                        <button
+                          key={booking.id}
+                          onClick={() => handleCellClick(booking.id, booking.booking_date)}
+                          className="w-full flex items-stretch gap-3 rounded-lg border p-3 text-left hover:bg-muted/50 transition-colors"
+                        >
+                          <span
+                            className="w-1.5 rounded-full shrink-0"
+                            style={{ backgroundColor: staffMember?.color ?? "#6B7280" }}
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2">
+                              <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="font-medium">{booking.booking_time}</span>
                               {isManual && (
-                                <span
-                                  className="shrink-0 text-[9px] font-bold bg-white/20 rounded px-0.5 leading-none"
-                                  title={fr ? "Réservation manuelle" : "Manual booking"}
-                                >
-                                  M
-                                </span>
+                                <Badge variant="outline" className="text-[10px] h-4 px-1 text-muted-foreground">
+                                  {fr ? "Manuel" : "Manual"}
+                                </Badge>
                               )}
-                            </button>
-                          )
-                        })}
-                        {dayBookings.length > 3 && (
-                          <div className="text-xs text-muted-foreground">
-                            +{dayBookings.length - 3} {fr ? "autres" : "more"}
+                            </div>
+                            <div className="mt-1 flex items-center gap-2 text-sm">
+                              <User className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                              <span className="truncate">{booking.client_name}</span>
+                            </div>
+                            <div className="mt-0.5 text-sm text-muted-foreground truncate">
+                              {booking.service_name}
+                            </div>
+                            {staffMember && (
+                              <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                                <span
+                                  className="inline-block w-2.5 h-2.5 rounded-full shrink-0"
+                                  style={{ backgroundColor: staffMember.color }}
+                                />
+                                {staffMember.display_name}
+                              </div>
+                            )}
                           </div>
-                        )}
-                      </div>
-                    </>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </CardContent>
-      </Card>
+                        </button>
+                      )
+                    })}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          )
+        })()
+      )}
 
       {/* Booking Detail Dialog */}
       <Dialog
