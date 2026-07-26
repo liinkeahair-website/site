@@ -393,7 +393,9 @@ export default function BookingPage() {
                                 ? (language === "fr" ? "Prix sur demande" : "Price on request")
                                 : service.priceTo
                                   ? `${service.priceFrom}$ – ${service.priceTo}$`
-                                  : `À partir de ${service.priceFrom}$`}
+                                  : service.priceExact
+                                    ? `${service.priceFrom}$`
+                                    : `À partir de ${service.priceFrom}$`}
                             </span>
                             {service.depositRequired && (
                               <Badge className="bg-gold/20 text-gold-foreground">

@@ -181,7 +181,9 @@ function ServicesContent() {
                             ? (language === "fr" ? "Prix sur demande" : "Price on request")
                             : service.priceTo
                               ? `${service.priceFrom}$ – ${service.priceTo}$`
-                              : `À partir de ${service.priceFrom}$`}
+                              : service.priceExact
+                                ? `${service.priceFrom}$`
+                                : `À partir de ${service.priceFrom}$`}
                         </span>
                         <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
                       </div>

@@ -21,6 +21,8 @@ export interface Service {
   description: { fr: string; en: string }
   priceFrom: number
   priceTo?: number
+  // When true, priceFrom is the exact fixed price (no "à partir de" prefix)
+  priceExact?: boolean
   // When true the price is determined after consultation — show "Prix sur demande"
   priceOnRequest?: boolean
   duration: string
@@ -155,6 +157,7 @@ export const services: Service[] = [
       en: "Professional wash for your locs",
     },
     priceFrom: 35,
+    priceExact: true,
     duration: "45min",
     depositRequired: true,
     depositAmount: 35,
@@ -264,6 +267,7 @@ export const services: Service[] = [
       en: "Professional wash for natural hair",
     },
     priceFrom: 35,
+    priceExact: true,
     duration: "45min",
     depositRequired: true,
     depositAmount: 30,
@@ -490,7 +494,7 @@ export const services: Service[] = [
     featured: true,
   },
 
-  // ─────────────────────────────────────────
+  // ──────────────────���──────────────────────
   // EXTENSIONS — Leave-out
   // ─────────────────────────────────────────
   {
@@ -560,6 +564,7 @@ export const services: Service[] = [
       en: "Professional wash for your locs",
     },
     priceFrom: 35,
+    priceExact: true,
     duration: "45min",
     depositRequired: true,
     depositAmount: 35,
@@ -573,6 +578,7 @@ export const services: Service[] = [
       en: "Professional wash for natural hair",
     },
     priceFrom: 35,
+    priceExact: true,
     duration: "45min",
     depositRequired: true,
     depositAmount: 30,
