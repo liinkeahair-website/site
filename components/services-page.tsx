@@ -175,7 +175,18 @@ function ServicesContent() {
                           </p>
                         )}
                       </div>
-                      <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all flex-shrink-0" />
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span className="text-sm font-semibold text-foreground whitespace-nowrap">
+                          {service.priceOnRequest
+                            ? (language === "fr" ? "Prix sur demande" : "Price on request")
+                            : service.priceTo
+                              ? `${service.priceFrom}$ – ${service.priceTo}$`
+                              : service.priceExact
+                                ? `${service.priceFrom}$`
+                                : `À partir de ${service.priceFrom}$`}
+                        </span>
+                        <ArrowRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground group-hover:translate-x-0.5 transition-all" />
+                      </div>
                     </Link>
                   </li>
                 ))}

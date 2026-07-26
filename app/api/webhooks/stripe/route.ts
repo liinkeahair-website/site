@@ -111,24 +111,22 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "DB update failed." }, { status: 500 })
     }
 
-    // ── Award loyalty points (only for logged-in users, only once) ──────────
+    // ── Award loyalty points (flat 50 pts per booking, only once) ───────────
     if (
       booking.user_id &&
       (booking.loyalty_points_earned ?? 0) === 0
     ) {
-      const points = Math.max(0, Math.floor((booking.service_price ?? 0) / 100))
-      if (points > 0) {
-        await admin.rpc("award_loyalty_points", {
-          p_profile_id: booking.user_id,
-          p_points: points,
-          p_reason: "booking_confirmed",
-          p_appointment_id: bookingId,
-        })
-        await admin
-          .from("bookings")
-          .update({ loyalty_points_earned: points })
-          .eq("id", bookingId)
-      }
+      const POINTS_PER_BOOKING = 50
+      await admin.rpc("award_loyalty_points", {
+        p_profile_id: booking.user_id,
+        p_points: POINTS_PER_BOOKING,
+        p_reason: "booking_confirmed",
+        p_appointment_id: bookingId,
+      })
+      await admin
+        .from("bookings")
+        .update({ loyalty_points_earned: POINTS_PER_BOOKING })
+        .eq("id", bookingId)
     }
 
     revalidatePath("/admin")

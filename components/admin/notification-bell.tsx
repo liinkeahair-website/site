@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useCallback, useRef } from "react"
+import React, { useState, useEffect, useCallback, useRef } from "react"
 import { useRouter } from "next/navigation"
 import { Bell, ChevronRight, Mail, Phone, X } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
@@ -25,47 +25,60 @@ interface NotificationBellProps {
   variant?: "sidebar" | "mobile"
 }
 
-export function NotificationBell({ variant = "sidebar" }: NotificationBellProps) {
+// ── Shared notification state — ONE instance manages polling and dialog ──────
+// The bell button is rendered in two places (sidebar + mobile top bar) but the
+// dialog and the polling loop must live in exactly ONE place to avoid the double
+// popup. Use <NotificationProvider> once in admin-shell and render
+// <NotificationBell> (button only) in each location.
+
+interface NotificationContextValue {
+  count: number
+  open: boolean
+  bookings: Booking[]
+  openDialog: () => void
+  dismiss: () => void
+  onOpenChange: (v: boolean) => void
+}
+
+const NotificationContext = React.createContext<NotificationContextValue | null>(null)
+
+export function NotificationProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter()
   const [count, setCount] = useState(0)
   const [bookings, setBookings] = useState<Booking[]>([])
   const [open, setOpen] = useState(false)
   const prevCountRef = useRef(0)
+  const openRef = useRef(false)
 
-  // ── Fetch unseen count (lightweight — runs every 30 s) ─────────
-  const pollCount = useCallback(async () => {
-    const n = await getUnseenBookingsCount()
-    setCount(n)
-    // If count increased while dialog is closed, auto-open it
-    if (n > prevCountRef.current && !open) {
-      setOpen(true)
-    }
-    prevCountRef.current = n
-  }, [open])
+  // Keep openRef in sync so pollCount closure is always current
+  useEffect(() => { openRef.current = open }, [open])
 
-  // ── Fetch full booking details (only when dialog opens) ────────
   const loadBookings = useCallback(async () => {
     const data = await getUnseenBookings()
     setBookings(data as Booking[])
   }, [])
 
-  // Initial load
-  useEffect(() => {
-    pollCount()
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  const pollCount = useCallback(async () => {
+    const n = await getUnseenBookingsCount()
+    setCount(n)
+    if (n > prevCountRef.current && !openRef.current) {
+      setOpen(true)
+    }
+    prevCountRef.current = n
+  }, [])
 
-  // Poll every 30 s
+  useEffect(() => { pollCount() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     const id = setInterval(pollCount, POLL_INTERVAL_MS)
     return () => clearInterval(id)
   }, [pollCount])
 
-  // Load details whenever dialog opens
   useEffect(() => {
     if (open) loadBookings()
   }, [open, loadBookings])
 
-  const handleDismiss = async () => {
+  const dismiss = useCallback(async () => {
     const ids = bookings.map((b) => b.id)
     await markBookingsAsSeen(ids)
     setCount(0)
@@ -73,73 +86,86 @@ export function NotificationBell({ variant = "sidebar" }: NotificationBellProps)
     setBookings([])
     setOpen(false)
     router.refresh()
+  }, [bookings, router])
+
+  const value: NotificationContextValue = {
+    count,
+    open,
+    bookings,
+    openDialog: () => setOpen(true),
+    dismiss,
+    onOpenChange: (v) => { if (!v) dismiss() },
   }
 
-  const handleOpen = () => setOpen(true)
+  return (
+    <NotificationContext.Provider value={value}>
+      {children}
+      {/* Single shared dialog — rendered once regardless of how many bell
+          buttons are on screen */}
+      <NotificationDialog
+        open={open}
+        bookings={bookings}
+        onDismiss={dismiss}
+        onOpenChange={value.onOpenChange}
+      />
+    </NotificationContext.Provider>
+  )
+}
+
+function useNotification() {
+  const ctx = React.useContext(NotificationContext)
+  if (!ctx) throw new Error("NotificationBell must be inside NotificationProvider")
+  return ctx
+}
+
+export function NotificationBell({ variant = "sidebar" }: NotificationBellProps) {
+  const { count, openDialog } = useNotification()
 
   // ── Sidebar variant ─────────────────────────────────────────────
   if (variant === "sidebar") {
     return (
-      <>
-        <button
-          onClick={handleOpen}
-          className={`
-            w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
-            ${count > 0
-              ? "bg-red-600/20 text-red-300 hover:bg-red-600/30"
-              : "text-ivory/70 hover:bg-ivory/10 hover:text-ivory"
-            }
-          `}
-        >
-          <span className="relative shrink-0">
-            <Bell className="w-5 h-5" />
-            {count > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center leading-none">
-                {count > 9 ? "9+" : count}
-              </span>
-            )}
-          </span>
-          <span className="flex-1 text-left">
-            {count > 0
-              ? `${count} nouvelle${count > 1 ? "s" : ""}`
-              : "Notifications"}
-          </span>
-          {count > 0 && <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse shrink-0" />}
-        </button>
-
-        <NotificationDialog
-          open={open}
-          bookings={bookings}
-          onDismiss={handleDismiss}
-          onOpenChange={(v) => { if (!v) handleDismiss() }}
-        />
-      </>
+      <button
+        onClick={openDialog}
+        className={`
+          w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors
+          ${count > 0
+            ? "bg-red-600/20 text-red-300 hover:bg-red-600/30"
+            : "text-ivory/70 hover:bg-ivory/10 hover:text-ivory"
+          }
+        `}
+      >
+        <span className="relative shrink-0">
+          <Bell className="w-5 h-5" />
+          {count > 0 && (
+            <span className="absolute -top-1.5 -right-1.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center leading-none">
+              {count > 9 ? "9+" : count}
+            </span>
+          )}
+        </span>
+        <span className="flex-1 text-left">
+          {count > 0
+            ? `${count} nouvelle${count > 1 ? "s" : ""}`
+            : "Notifications"}
+        </span>
+        {count > 0 && <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse shrink-0" />}
+      </button>
     )
   }
 
   // ── Mobile top-bar variant ──────────────────────────────────────
   return (
-    <>
-      <button
-        onClick={handleOpen}
-        className="relative p-2 text-ivory hover:bg-ivory/10 rounded-lg transition-colors"
-        aria-label={`${count} new bookings`}
-      >
-        <Bell className="w-6 h-6" />
-        {count > 0 && (
-          <span className="absolute top-0.5 right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center leading-none">
-            {count > 9 ? "9+" : count}
-          </span>
-        )}
-      </button>
-
-      <NotificationDialog
-        open={open}
-        bookings={bookings}
-        onDismiss={handleDismiss}
-        onOpenChange={(v) => { if (!v) handleDismiss() }}
-      />
-    </>
+    <button
+      onClick={openDialog}
+      className="relative p-2 text-ivory hover:bg-ivory/10 rounded-lg transition-colors"
+      aria-label={`${count} new bookings`}
+    >
+      <Bell className="w-6 h-6" />
+      {count > 0 && (
+        <span className="absolute top-0.5 right-0.5 bg-red-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center leading-none">
+          {count > 9 ? "9+" : count}
+        </span>
+      )}
+    </button>
   )
 }
 

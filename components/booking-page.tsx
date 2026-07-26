@@ -387,7 +387,16 @@ export default function BookingPage() {
                               </div>
                             )}
                           </div>
-                          <div className="text-right ml-4">
+                          <div className="text-right ml-4 flex flex-col items-end gap-1.5">
+                            <span className="text-sm font-semibold text-foreground whitespace-nowrap">
+                              {service.priceOnRequest
+                                ? (language === "fr" ? "Prix sur demande" : "Price on request")
+                                : service.priceTo
+                                  ? `${service.priceFrom}$ – ${service.priceTo}$`
+                                  : service.priceExact
+                                    ? `${service.priceFrom}$`
+                                    : `À partir de ${service.priceFrom}$`}
+                            </span>
                             {service.depositRequired && (
                               <Badge className="bg-gold/20 text-gold-foreground">
                                 {language === "fr" ? "Dépôt" : "Deposit"} $

@@ -455,21 +455,18 @@ export async function createAccountFromBooking(params: {
     return { error: linkError.message }
   }
 
-  // Award loyalty points based on the service price (1 pt / dollar) on top of
-  // the signup bonus the handle_new_user trigger already granted.
-  const points = Math.max(0, Math.floor((booking.service_price ?? 0) / 100))
-  if (points > 0) {
-    await admin.rpc("award_loyalty_points", {
-      p_profile_id: userId,
-      p_points: points,
-      p_reason: "booking_confirmed",
-      p_appointment_id: bookingId,
-    })
-    await admin
-      .from("bookings")
-      .update({ loyalty_points_earned: points })
-      .eq("id", bookingId)
-  }
+  // Award a flat 50 pts per booking — the only way to earn points.
+  const POINTS_PER_BOOKING = 50
+  await admin.rpc("award_loyalty_points", {
+    p_profile_id: userId,
+    p_points: POINTS_PER_BOOKING,
+    p_reason: "booking_confirmed",
+    p_appointment_id: bookingId,
+  })
+  await admin
+    .from("bookings")
+    .update({ loyalty_points_earned: POINTS_PER_BOOKING })
+    .eq("id", bookingId)
 
   // Sign the user into THIS browser session by issuing tokens.
   // Use signInWithPassword on the cookie-bound server client so the
