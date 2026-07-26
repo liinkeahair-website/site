@@ -265,14 +265,24 @@ export async function createBooking(data: BookingFormData) {
     let staffEmail: string | null = null
     let staffName: string | null = null
     if (data.staffId) {
-      const { data: staffProfile } = await admin
+      const { data: staffProfile, error: staffErr } = await admin
         .from("profiles")
         .select("email, first_name, last_name")
         .eq("staff_id", data.staffId)
-        .single()
+        .maybeSingle()
+      if (staffErr) {
+        console.error("[v0:booking] Staff profile lookup failed for staff_id", data.staffId, staffErr)
+      }
       if (staffProfile) {
         staffEmail = staffProfile.email ?? null
         staffName = [staffProfile.first_name, staffProfile.last_name].filter(Boolean).join(" ") || null
+      }
+      if (!staffEmail) {
+        console.warn(
+          "[v0:booking] No stylist email found for staff_id",
+          data.staffId,
+          "— stylist will NOT be notified. Ensure the stylist has a profile row with staff_id set and an email.",
+        )
       }
     }
 

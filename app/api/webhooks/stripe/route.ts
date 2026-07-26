@@ -135,14 +135,27 @@ export async function POST(req: NextRequest) {
       let staffEmail: string | null = null
       let staffName: string | null = null
       if (booking.staff_id) {
-        const { data: staffProfile } = await admin
+        // The stylist's contact email lives in profiles (profiles.staff_id ->
+        // staff.id). Use maybeSingle so a missing/duplicate profile doesn't
+        // throw and abort the whole email flow.
+        const { data: staffProfile, error: staffErr } = await admin
           .from("profiles")
           .select("email, first_name, last_name")
           .eq("staff_id", booking.staff_id)
-          .single()
+          .maybeSingle()
+        if (staffErr) {
+          console.error("[Webhook] Staff profile lookup failed for staff_id", booking.staff_id, staffErr)
+        }
         if (staffProfile) {
           staffEmail = staffProfile.email ?? null
           staffName = [staffProfile.first_name, staffProfile.last_name].filter(Boolean).join(" ") || null
+        }
+        if (!staffEmail) {
+          console.warn(
+            "[Webhook] No stylist email found for staff_id",
+            booking.staff_id,
+            "— stylist will NOT be notified. Ensure the stylist has a profile row with staff_id set and an email.",
+          )
         }
       }
       await sendBookingEmails({
