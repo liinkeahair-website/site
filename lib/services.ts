@@ -21,6 +21,8 @@ export interface Service {
   description: { fr: string; en: string }
   priceFrom: number
   priceTo?: number
+  // When true the price is determined after consultation — show "Prix sur demande"
+  priceOnRequest?: boolean
   duration: string
   depositRequired: boolean
   depositAmount: number
@@ -32,8 +34,7 @@ export interface Service {
 
 export const services: Service[] = [
   // ─────────────────────────────────────────
-  // DREADS — DÉPÔT 40$
-  // Retouches Dreads: 2H  |  Detox: 1H30  (per price list images)
+  // DREADS & RETWIST — tous les services 150$+
   // ─────────────────────────────────────────
   {
     id: "retwist-simple",
@@ -43,7 +44,7 @@ export const services: Service[] = [
       fr: "Retouche de vos dreads avec coiffure simple. Lavage inclus.",
       en: "Loc retouch with a simple style. Wash included.",
     },
-    priceFrom: 70,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -59,7 +60,7 @@ export const services: Service[] = [
       fr: "Retouche avec finition 2 strand twist. Lavage inclus.",
       en: "Loc retouch finished with 2 strand twists. Wash included.",
     },
-    priceFrom: 80,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -72,7 +73,7 @@ export const services: Service[] = [
       fr: "Retouche avec coiffure exclusive et tendance. Lavage inclus.",
       en: "Loc retouch with an exclusive, trend-driven style. Wash included.",
     },
-    priceFrom: 110,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -85,7 +86,7 @@ export const services: Service[] = [
       fr: "Technique interlock pour une tenue longue durée. Lavage inclus.",
       en: "Interlock technique for long-lasting hold. Wash included.",
     },
-    priceFrom: 90,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -101,7 +102,7 @@ export const services: Service[] = [
       fr: "Interlock avec coiffure simple. Lavage inclus.",
       en: "Interlock with a simple style. Wash included.",
     },
-    priceFrom: 100,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -114,7 +115,7 @@ export const services: Service[] = [
       fr: "Interlock avec finition 2 strand twist. Lavage inclus.",
       en: "Interlock finished with 2 strand twists. Wash included.",
     },
-    priceFrom: 110,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -127,7 +128,7 @@ export const services: Service[] = [
       fr: "Interlock avec coiffure exclusive et tendance. Lavage inclus.",
       en: "Interlock with an exclusive, trend-driven style. Wash included.",
     },
-    priceFrom: 130,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -140,7 +141,7 @@ export const services: Service[] = [
       fr: "Mise en forme de vos dreads en barrel ou tresses (sans retwist)",
       en: "Style your locs into barrels or braids (no retwist)",
     },
-    priceFrom: 40,
+    priceFrom: 150,
     duration: "2h",
     depositRequired: true,
     depositAmount: 40,
@@ -163,29 +164,28 @@ export const services: Service[] = [
     category: "dreads",
     name: { fr: "Détox", en: "Detox" },
     description: {
-      fr: "Détox profond (entre 70$ à 150$). Prix fixé selon la longueur et l'état des dreads.",
-      en: "Deep detox ($70-$150). Price set based on length and condition of the locs.",
+      fr: "Détox profond pour dreads. Prix fixé selon la longueur et l'état des dreads.",
+      en: "Deep detox for locs. Price based on length and condition.",
     },
-    priceFrom: 70,
-    priceTo: 120,
+    priceFrom: 150,
     duration: "1.5h",
     depositRequired: true,
     depositAmount: 40,
   },
 
   // ─────────────────────────────────────────
-  // DÉBUTER TES DREADS — DÉPÔT 30$ (consultation obligatoire)
-  // Débuter: 3H  (per price list images)
+  // DÉBUTER TES DREADS — consultation 30$, prix déterminé après
   // ─────────────────────────────────────────
   {
     id: "start-dreads-consultation",
     category: "start-dreads",
     name: { fr: "Débuter tes Dreads — Consultation", en: "Start Your Dreads — Consultation" },
     description: {
-      fr: "Consultation obligatoire pour débuter vos dreads. Le dépôt de la consultation est déduit du prix final lorsque le client accepte et prend un rendez-vous pour débuter ses dreads.",
-      en: "Mandatory consultation to start your locs. The consultation deposit is deducted from the final price when you accept and book your starter appointment.",
+      fr: "Consultation obligatoire pour débuter vos dreads (30$). Le prix du service est déterminé après la consultation.",
+      en: "Mandatory consultation to start your locs ($30). Service price determined after consultation.",
     },
     priceFrom: 30,
+    priceOnRequest: true,
     duration: "3h",
     depositRequired: true,
     depositAmount: 30,
@@ -196,18 +196,15 @@ export const services: Service[] = [
   },
 
   // ─────────────────────────────────────────
-  // CHEVEUX NATUREL — DÉPÔT 30$
-  // Tresse simple: 1H30  |  Single/Twist: 2H  |  Lavage: 45min
-  // Lavage x Blowdry: 1H30  |  Lavage x Silk press: 2H30
-  // Detox LK: 3H  |  Couper pointes: 1H  (per price list images)
+  // CHEVEUX NATUREL
   // ─────────────────────────────────────────
   {
     id: "simple-braids-2-6",
     category: "natural",
-    name: { fr: "Tresse Simple (2-6)", en: "Simple Braids (2-6)" },
+    name: { fr: "Tresses Simples (2-6)", en: "Simple Braids (2-6)" },
     description: {
-      fr: "De 2 à 6 tresses simples sur cheveux naturels. Prix peut varier selon la longueur.",
-      en: "2 to 6 simple braids on natural hair. Price may vary based on length.",
+      fr: "De 2 à 6 tresses simples sur cheveux naturels.",
+      en: "2 to 6 simple braids on natural hair.",
     },
     priceFrom: 40,
     duration: "1.5h",
@@ -217,12 +214,12 @@ export const services: Service[] = [
   {
     id: "simple-braids-8-10",
     category: "natural",
-    name: { fr: "Tresse Simple (8-10)", en: "Simple Braids (8-10)" },
+    name: { fr: "Tresses Simples (8-10)", en: "Simple Braids (8-10)" },
     description: {
-      fr: "De 8 à 10 tresses simples sur cheveux naturels. Prix peut varier selon la longueur.",
-      en: "8 to 10 simple braids on natural hair. Price may vary based on length.",
+      fr: "De 8 à 10 tresses simples sur cheveux naturels.",
+      en: "8 to 10 simple braids on natural hair.",
     },
-    priceFrom: 75,
+    priceFrom: 70,
     duration: "1.5h",
     depositRequired: true,
     depositAmount: 30,
@@ -235,7 +232,8 @@ export const services: Service[] = [
       fr: "Tresses avec design personnalisé. Prix selon le design demandé.",
       en: "Braids with custom design. Price based on the requested design.",
     },
-    priceFrom: 60,
+    priceFrom: 0,
+    priceOnRequest: true,
     duration: "1.5h",
     depositRequired: true,
     depositAmount: 30,
@@ -246,8 +244,8 @@ export const services: Service[] = [
     category: "natural",
     name: { fr: "Single ou Twist", en: "Single or Twist" },
     description: {
-      fr: "Singles ou twists sur cheveux naturels. Prix peut varier selon la longueur.",
-      en: "Singles or twists on natural hair. Price may vary based on length.",
+      fr: "Singles ou twists sur cheveux naturels.",
+      en: "Singles or twists on natural hair.",
     },
     priceFrom: 100,
     duration: "2h",
@@ -297,7 +295,7 @@ export const services: Service[] = [
     depositAmount: 30,
     featured: true,
     image:
-      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/processed-38543FCE-D12E-4EC7-859F-0398EF563F09-VsfugZ72u5dBvt6TEsfxj8WGn0uDmg.jpeg",
+      "https://hebbkx1anhila5yf.public.blob.vercel-storage.com/processed-38543FCE-D12E-4EC7-859F-0398EF563F09-VsfugZ72u5dBvt6TEsfxj8WGN0uDmg.jpeg",
   },
   {
     id: "wash-crown-refresh",
@@ -329,10 +327,10 @@ export const services: Service[] = [
   {
     id: "detox-natural",
     category: "natural",
-    name: { fr: "Détox LK pour Cheveux Naturel", en: "LK Detox for Natural Hair" },
+    name: { fr: "Détox LK — Cheveux Naturel", en: "LK Detox — Natural Hair" },
     description: {
-      fr: "Détox profond pour cheveux naturels",
-      en: "Deep detox for natural hair",
+      fr: "Détox profond LK pour cheveux naturels",
+      en: "LK deep detox for natural hair",
     },
     priceFrom: 80,
     duration: "3h",
@@ -368,15 +366,15 @@ export const services: Service[] = [
   },
 
   // ─────────────────────────────────────────
-  // COLORATION — DÉPÔT 50$
+  // COLORATION
   // ─────────────────────────────────────────
   {
     id: "color-with-bleach",
     category: "color",
     name: { fr: "Coloration avec Décoloration", en: "Color with Bleaching" },
     description: {
-      fr: "Coloration avec décoloration. À partir de 100$+. Prix sur demande.",
-      en: "Color with bleaching. Starting at $100+. Price on request.",
+      fr: "Coloration avec décoloration. Prix sur demande.",
+      en: "Color with bleaching. Price on request.",
     },
     priceFrom: 100,
     duration: "3h",
@@ -387,20 +385,20 @@ export const services: Service[] = [
   {
     id: "color-natural",
     category: "color",
-    name: { fr: "Coloration Cheveux Naturel", en: "Natural Hair Color" },
+    name: { fr: "Coloration — Cheveux Naturel", en: "Color — Natural Hair" },
     description: {
-      fr: "Couleur de base sur cheveux naturels. À partir de 80$. Prix sur demande.",
-      en: "Base color on natural hair. Starting at $80. Price on request.",
+      fr: "Coloration pour cheveux naturels. Prix sur demande.",
+      en: "Color for natural hair. Price on request.",
     },
-    priceFrom: 80,
+    priceFrom: 60,
+    priceOnRequest: true,
     duration: "2h",
     depositRequired: true,
     depositAmount: 50,
   },
 
   // ─────────────────────────────────────────
-  // EXTENSIONS (Boho, Fulani, Knotless) — DÉPÔT 40$
-  // Entire category: 5H  (per price list images)
+  // EXTENSIONS — Tresses (Braids)
   // ─────────────────────────────────────────
   {
     id: "crochet",
@@ -493,8 +491,7 @@ export const services: Service[] = [
   },
 
   // ─────────────────────────────────────────
-  // EXTENSIONS (Leave-out) — DÉPÔT 40$
-  // Leave-out category: 3H30  (per price list images)
+  // EXTENSIONS — Leave-out
   // ─────────────────────────────────────────
   {
     id: "leave-out",
@@ -504,24 +501,10 @@ export const services: Service[] = [
       fr: "Pose complète avec leave-out",
       en: "Full install with leave-out",
     },
-    priceFrom: 165,
+    priceFrom: 160,
     duration: "3.5h",
     depositRequired: true,
     depositAmount: 40,
-  },
-  {
-    id: "weave-row",
-    category: "extensions-leaveout",
-    name: { fr: "Rangée à l'unité", en: "Weave Row (each)" },
-    description: {
-      fr: "Pose de greffes à la rangée",
-      en: "Weave installation by row",
-    },
-    priceFrom: 20,
-    duration: "30min",
-    depositRequired: false,
-    depositAmount: 0,
-    bestFor: { fr: "Par rangée", en: "Per row" },
   },
   {
     id: "ponytail-silk",
@@ -554,32 +537,19 @@ export const services: Service[] = [
     category: "extensions-leaveout",
     name: { fr: "Haute Coiffure", en: "High Fashion Styling" },
     description: {
-      fr: "Coiffure de luxe pour événements spéciaux. Prix donné après consultation.",
-      en: "Luxury styling for special events. Price after consultation.",
-    },
-    priceFrom: 0,
-    duration: "Consultation",
-    depositRequired: true,
-    depositAmount: 40,
-    bestFor: { fr: "Événements", en: "Events" },
-  },
-  {
-    id: "consultation",
-    category: "extensions-leaveout",
-    name: { fr: "Consultation", en: "Consultation" },
-    description: {
-      fr: "Consultation personnalisée. 10$ déduit du prix final lors de la prise de rendez-vous.",
-      en: "Personalized consultation. $10 deducted from the final price when you book.",
+      fr: "Coiffure de luxe pour événements spéciaux. Prix donné après consultation (30$).",
+      en: "Luxury styling for special events. Price after consultation ($30).",
     },
     priceFrom: 30,
-    duration: "30min",
+    priceOnRequest: true,
+    duration: "Consultation",
     depositRequired: true,
     depositAmount: 30,
-    bestFor: { fr: "Nouveaux clients", en: "New clients" },
+    bestFor: { fr: "Événements", en: "Events" },
   },
 
   // ─────────────────────────────────────────
-  // LAVAGE — standalone category
+  // LAVAGE — standalone
   // ─────────────────────────────────────────
   {
     id: "lavage-dreads",
