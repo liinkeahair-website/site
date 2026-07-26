@@ -1,33 +1,29 @@
 import { Resend } from "resend"
 
-const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
-
-// IMPORTANT: Resend only allows sending from a domain you own and have verified
-// in your Resend dashboard (resend.com/domains). Free email providers like
-// @gmail.com, @hotmail.com, @outlook.com are NOT allowed as the sender and will
-// cause sends to fail silently.
-//
-// Options:
-//   A) Use "onboarding@resend.dev" (Resend's shared domain) — works immediately
-//      but goes to your verified Resend account email only.
-//   B) Add and verify liinkeahair.com in Resend → Domains, then set
-//      RESEND_FROM_EMAIL to "LiinkeaHair <noreply@liinkeahair.com>"
-//
-const rawFrom = process.env.RESEND_FROM_EMAIL || ""
-const isFreeEmail = /(@gmail\.|@hotmail\.|@outlook\.|@yahoo\.|@icloud\.)/i.test(rawFrom)
-const FROM_ADDRESS = isFreeEmail || !rawFrom
-  ? "LiinkeaHair <onboarding@resend.dev>"
-  : rawFrom
-
-if (isFreeEmail) {
-  console.error(
-    `[v0:email] RESEND_FROM_EMAIL is set to "${rawFrom}" which is a free email provider. ` +
-    "Resend does not allow this as a sender. Falling back to onboarding@resend.dev. " +
-    "To fix: verify liinkeahair.com in your Resend dashboard and update RESEND_FROM_EMAIL."
-  )
+// Resend client — instantiated lazily per-call so the API key is always fresh.
+function getResend() {
+  const key = process.env.RESEND_API_KEY
+  if (!key) return null
+  return new Resend(key)
 }
 
-const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "liinkea_hair@hotmail.com"
+// Resolved fresh on every call so a Vercel env-var update takes effect on the
+// next request without needing a cold-start / redeploy.
+function getEmailConfig() {
+  const rawFrom = process.env.RESEND_FROM_EMAIL || ""
+  const isFreeEmail = /(@gmail\.|@hotmail\.|@outlook\.|@yahoo\.|@icloud\.)/i.test(rawFrom)
+  const fromAddress = isFreeEmail || !rawFrom
+    ? "LiinkeaHair <onboarding@resend.dev>"
+    : rawFrom
+  if (isFreeEmail) {
+    console.error(
+      `[v0:email] RESEND_FROM_EMAIL="${rawFrom}" is a free email provider — falling back to onboarding@resend.dev. ` +
+      "Set RESEND_FROM_EMAIL to a verified domain address (e.g. noreply@liinkeahair.com)."
+    )
+  }
+  const adminEmail = process.env.ADMIN_EMAIL || "liinkea_hair@hotmail.com"
+  return { fromAddress, adminEmail }
+}
 
 interface BookingEmailData {
   clientName: string
@@ -90,10 +86,13 @@ function bookingHtml(d: BookingEmailData, audience: "client" | "admin" | "worker
 }
 
 export async function sendBookingEmails(data: BookingEmailData) {
+  const resend = getResend()
   if (!resend) {
     console.error("[v0:email] RESEND_API_KEY is not set — cannot send booking emails. Add it to Vercel env vars.")
     return { sent: false, reason: "no-resend-key" }
   }
+
+  const { fromAddress: FROM_ADDRESS, adminEmail: ADMIN_EMAIL } = getEmailConfig()
 
   console.log("[v0:email] Sending booking emails for booking", data.bookingId, {
     from: FROM_ADDRESS,
