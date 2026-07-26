@@ -6,6 +6,11 @@ import { revalidatePath } from "next/cache"
 import { sendBookingEmails } from "@/lib/email"
 import type { AddOn, Staff } from "@/lib/types/database"
 
+// How long an unpaid "pending" booking holds a slot before it's considered
+// abandoned and the slot is freed. Availability display and the insert-time
+// cleanup both use this window so they never disagree.
+const PENDING_HOLD_MS = 20 * 60 * 1000 // 20 minutes
+
 export interface BookingFormData {
   staffId: string
   serviceName: string
@@ -90,10 +95,14 @@ export async function getAvailableTimeSlots(date: string, staffId: string): Prom
     allSlots.push(`${hh}:${mm}`)
   }
 
-  // 3. Remove slots blocked by existing bookings for this staff member
-  const { data: bookings } = await supabase
+  // 3. Remove slots blocked by existing bookings for this staff member.
+  //    Use the admin client so RLS never hides another client's booking — the
+  //    display must match exactly what the DB exclusion constraint enforces,
+  //    otherwise a "free" slot could throw slot_taken on insert.
+  const adminForBookings = createAdminClient()
+  const { data: bookings } = await adminForBookings
     .from("bookings")
-    .select("booking_time, service_duration")
+    .select("booking_time, service_duration, status, created_at")
     .eq("booking_date", date)
     .eq("staff_id", staffId)
     .neq("status", "cancelled")
@@ -102,7 +111,15 @@ export async function getAvailableTimeSlots(date: string, staffId: string): Prom
 
   const MIN_DURATION = 180 // every booking blocks at least 3 hours of availability
   const bookedSlots = new Set<string>()
+  const now = Date.now()
   bookings.forEach((booking) => {
+    // A "pending" booking is an unpaid hold from a Stripe checkout in progress.
+    // If it's older than the hold window the client abandoned it, so the slot
+    // must be freed — otherwise ghost slots stay blocked forever.
+    if (booking.status === "pending" && booking.created_at) {
+      const age = now - new Date(booking.created_at).getTime()
+      if (age > PENDING_HOLD_MS) return
+    }
     const startIndex = allSlots.indexOf(booking.booking_time)
     if (startIndex === -1) return
     const effectiveDuration = Math.max(booking.service_duration ?? 0, MIN_DURATION)
@@ -183,18 +200,33 @@ export async function createBooking(data: BookingFormData) {
   // Use admin client for insert to bypass RLS for guest bookings
   const admin = createAdminClient()
 
-  // Clean up stale pending bookings for the same slot before inserting.
-  // A pending booking older than 30 minutes means the client abandoned the
-  // Stripe checkout — it should not permanently block the slot.
-  const staleThreshold = new Date(Date.now() - 30 * 60 * 1000).toISOString()
+  // Clear pending holds that would otherwise trip the exclusion constraint.
+  // The exclusion constraint blocks any OVERLAPPING time range for this staff
+  // member, not just the exact start time — so we clear across the whole day.
+  const staleThreshold = new Date(Date.now() - PENDING_HOLD_MS).toISOString()
+
+  // 1) Abandoned pending holds (older than the hold window) anywhere that day.
   await admin
     .from("bookings")
     .delete()
     .eq("staff_id", data.staffId)
     .eq("booking_date", data.bookingDate)
-    .eq("booking_time", data.bookingTime)
     .eq("status", "pending")
     .lt("created_at", staleThreshold)
+
+  // 2) This client's own prior pending attempt for the same slot — so an
+  //    immediate retry (e.g. after backing out of checkout) succeeds first shot
+  //    instead of colliding with their own unpaid hold.
+  if (data.clientEmail) {
+    await admin
+      .from("bookings")
+      .delete()
+      .eq("staff_id", data.staffId)
+      .eq("booking_date", data.bookingDate)
+      .eq("booking_time", data.bookingTime)
+      .eq("status", "pending")
+      .eq("client_email", data.clientEmail)
+  }
 
   const { data: booking, error } = await admin
     .from("bookings")
@@ -233,14 +265,24 @@ export async function createBooking(data: BookingFormData) {
     let staffEmail: string | null = null
     let staffName: string | null = null
     if (data.staffId) {
-      const { data: staffProfile } = await admin
+      const { data: staffProfile, error: staffErr } = await admin
         .from("profiles")
         .select("email, first_name, last_name")
         .eq("staff_id", data.staffId)
-        .single()
+        .maybeSingle()
+      if (staffErr) {
+        console.error("[v0:booking] Staff profile lookup failed for staff_id", data.staffId, staffErr)
+      }
       if (staffProfile) {
         staffEmail = staffProfile.email ?? null
         staffName = [staffProfile.first_name, staffProfile.last_name].filter(Boolean).join(" ") || null
+      }
+      if (!staffEmail) {
+        console.warn(
+          "[v0:booking] No stylist email found for staff_id",
+          data.staffId,
+          "— stylist will NOT be notified. Ensure the stylist has a profile row with staff_id set and an email.",
+        )
       }
     }
 
