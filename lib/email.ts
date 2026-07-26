@@ -113,12 +113,20 @@ export async function sendBookingEmails(data: BookingEmailData) {
   async function trySend(to: string, subject: string, html: string, audience: string) {
     try {
       const res = await resend!.emails.send({ from: FROM_ADDRESS, to, subject, html })
-      const id = (res as { data?: { id?: string } }).data?.id
-      console.log(`[v0:email] Sent (${audience}) to ${to} — id: ${id}`)
-      results.push({ to, ok: true })
+      // Resend returns { data, error } — must check res.error, not just catch
+      const resTyped = res as unknown as { data?: { id?: string }; error?: { message?: string; name?: string } }
+      if (resTyped.error) {
+        const msg = resTyped.error.message ?? resTyped.error.name ?? "unknown resend error"
+        console.error(`[v0:email] Resend rejected (${audience}) to ${to}: ${msg}`, resTyped.error)
+        results.push({ to, ok: false, error: msg })
+      } else {
+        const id = resTyped.data?.id
+        console.log(`[v0:email] Sent (${audience}) to ${to} — id: ${id}`)
+        results.push({ to, ok: true })
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err)
-      console.error(`[v0:email] Failed (${audience}) to ${to}:`, msg)
+      console.error(`[v0:email] Exception (${audience}) to ${to}:`, msg)
       results.push({ to, ok: false, error: msg })
     }
   }
