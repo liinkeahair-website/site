@@ -74,10 +74,12 @@ export default function AdminCalendarPage() {
   const [rsWarning, setRsWarning] = useState<"outside_availability" | "override_unavailable" | null>(null)
   const [rsError, setRsError] = useState<string | null>(null)
 
-  // Returns the Sunday that starts the week containing `d`.
+  // Returns the Monday that starts the week containing `d`.
   function startOfWeek(d: Date) {
     const s = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-    s.setDate(s.getDate() - s.getDay())
+    // getDay(): 0=Sun..6=Sat. Shift so Monday is the first day of the week.
+    const diff = (s.getDay() + 6) % 7
+    s.setDate(s.getDate() - diff)
     return s
   }
 
