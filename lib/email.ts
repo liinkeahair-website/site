@@ -2,7 +2,31 @@ import { Resend } from "resend"
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null
 
-const FROM_ADDRESS = process.env.RESEND_FROM_EMAIL || "Liinkea Hair <onboarding@resend.dev>"
+// IMPORTANT: Resend only allows sending from a domain you own and have verified
+// in your Resend dashboard (resend.com/domains). Free email providers like
+// @gmail.com, @hotmail.com, @outlook.com are NOT allowed as the sender and will
+// cause sends to fail silently.
+//
+// Options:
+//   A) Use "onboarding@resend.dev" (Resend's shared domain) — works immediately
+//      but goes to your verified Resend account email only.
+//   B) Add and verify liinkeahair.com in Resend → Domains, then set
+//      RESEND_FROM_EMAIL to "LiinkeaHair <noreply@liinkeahair.com>"
+//
+const rawFrom = process.env.RESEND_FROM_EMAIL || ""
+const isFreeEmail = /(@gmail\.|@hotmail\.|@outlook\.|@yahoo\.|@icloud\.)/i.test(rawFrom)
+const FROM_ADDRESS = isFreeEmail || !rawFrom
+  ? "LiinkeaHair <onboarding@resend.dev>"
+  : rawFrom
+
+if (isFreeEmail) {
+  console.error(
+    `[v0:email] RESEND_FROM_EMAIL is set to "${rawFrom}" which is a free email provider. ` +
+    "Resend does not allow this as a sender. Falling back to onboarding@resend.dev. " +
+    "To fix: verify liinkeahair.com in your Resend dashboard and update RESEND_FROM_EMAIL."
+  )
+}
+
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || "liinkea_hair@hotmail.com"
 
 interface BookingEmailData {
@@ -67,50 +91,66 @@ function bookingHtml(d: BookingEmailData, audience: "client" | "admin" | "worker
 
 export async function sendBookingEmails(data: BookingEmailData) {
   if (!resend) {
-    console.log("[v0] Resend not configured, skipping email send")
+    console.error("[v0:email] RESEND_API_KEY is not set — cannot send booking emails. Add it to Vercel env vars.")
     return { sent: false, reason: "no-resend-key" }
   }
 
-  try {
-    const sends: Promise<unknown>[] = []
+  console.log("[v0:email] Sending booking emails for booking", data.bookingId, {
+    from: FROM_ADDRESS,
+    adminTo: ADMIN_EMAIL,
+    clientTo: data.clientEmail,
+    staffTo: data.staffEmail ?? "none",
+    staffName: data.staffName ?? "none",
+    service: data.serviceName,
+    date: data.bookingDate,
+    time: data.bookingTime,
+  })
 
-    // 1. Client confirmation
-    sends.push(
-      resend.emails.send({
-        from: FROM_ADDRESS,
-        to: data.clientEmail,
-        subject: `Booking confirmation — ${data.serviceName}`,
-        html: bookingHtml(data, "client"),
-      })
-    )
+  const results: { to: string; ok: boolean; error?: string }[] = []
 
-    // 2. Admin (owner) notification — always goes to liinkea_hair@hotmail.com
-    sends.push(
-      resend.emails.send({
-        from: FROM_ADDRESS,
-        to: ADMIN_EMAIL,
-        subject: `New booking: ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
-        html: bookingHtml(data, "admin"),
-      })
-    )
-
-    // 3. Worker notification — only if the booked worker has an email and it
-    //    differs from the admin address (avoid duplicate inbox for the owner).
-    if (data.staffEmail && data.staffEmail.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
-      sends.push(
-        resend.emails.send({
-          from: FROM_ADDRESS,
-          to: data.staffEmail,
-          subject: `New appointment: ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
-          html: bookingHtml(data, "worker"),
-        })
-      )
+  // Helper that sends one email and captures success/failure individually
+  // so a failed client email doesn't block the admin notification.
+  async function trySend(to: string, subject: string, html: string, audience: string) {
+    try {
+      const res = await resend!.emails.send({ from: FROM_ADDRESS, to, subject, html })
+      const id = (res as { data?: { id?: string } }).data?.id
+      console.log(`[v0:email] Sent (${audience}) to ${to} — id: ${id}`)
+      results.push({ to, ok: true })
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      console.error(`[v0:email] Failed (${audience}) to ${to}:`, msg)
+      results.push({ to, ok: false, error: msg })
     }
-
-    await Promise.all(sends)
-    return { sent: true }
-  } catch (error) {
-    console.error("[v0] Email send failed:", error)
-    return { sent: false, reason: error instanceof Error ? error.message : "unknown" }
   }
+
+  // 1. Client confirmation
+  await trySend(
+    data.clientEmail,
+    `Confirmation de réservation — ${data.serviceName}`,
+    bookingHtml(data, "client"),
+    "client"
+  )
+
+  // 2. Admin (owner) notification — always goes to liinkea_hair@hotmail.com
+  await trySend(
+    ADMIN_EMAIL,
+    `Nouvelle réservation : ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
+    bookingHtml(data, "admin"),
+    "admin"
+  )
+
+  // 3. Worker notification — only if the booked worker has an email and it
+  //    differs from the admin address (avoid duplicate inbox for the owner).
+  if (data.staffEmail && data.staffEmail.toLowerCase() !== ADMIN_EMAIL.toLowerCase()) {
+    await trySend(
+      data.staffEmail,
+      `Nouveau rendez-vous : ${data.serviceName} — ${data.bookingDate} ${data.bookingTime}`,
+      bookingHtml(data, "worker"),
+      "worker"
+    )
+  }
+
+  const allOk = results.every((r) => r.ok)
+  console.log("[v0:email] Done. All sent:", allOk, results)
+  return { sent: allOk, results }
 }

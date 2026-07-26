@@ -32,6 +32,7 @@ import {
   User,
 } from "lucide-react"
 import type { AddOn, Staff } from "@/lib/types/database"
+import { createClient } from "@/lib/supabase/client"
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -73,6 +74,25 @@ export default function BookingPage() {
   })
   const [clientSecret, setClientSecret] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [userEmailLocked, setUserEmailLocked] = useState(false)
+
+  // Pre-fill contact info from logged-in session
+  useEffect(() => {
+    const supabase = createClient()
+    if (!supabase) return
+    supabase.auth.getUser().then(({ data }) => {
+      const user = data?.user
+      if (!user) return
+      const meta = user.user_metadata ?? {}
+      const name = meta.full_name || meta.name || `${meta.first_name ?? ""} ${meta.last_name ?? ""}`.trim() || ""
+      setContactInfo((prev) => ({
+        ...prev,
+        email: user.email ?? prev.email,
+        name: name || prev.name,
+      }))
+      if (user.email) setUserEmailLocked(true)
+    })
+  }, [])
 
   // Load eligible staff whenever a service is selected
   useEffect(() => {
@@ -619,8 +639,11 @@ export default function BookingPage() {
                       type="email"
                       value={contactInfo.email}
                       onChange={(e) =>
+                        !userEmailLocked &&
                         setContactInfo((prev) => ({ ...prev, email: e.target.value }))
                       }
+                      readOnly={userEmailLocked}
+                      className={userEmailLocked ? "bg-muted cursor-default" : ""}
                       required
                     />
                   </div>
