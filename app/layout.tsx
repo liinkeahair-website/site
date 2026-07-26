@@ -105,17 +105,20 @@ const localBusinessSchema = {
   image: 'https://www.liinkeahair.com/og-image.jpg',
   logo: 'https://www.liinkeahair.com/og-image.jpg',
   description:
-    'Coiffeuse à Montréal spécialisée en tresses, locs, twists, extensions et soins pour cheveux naturels.',
+    'Salon de coiffure à Montréal spécialisé en dreads/locs, retwist, départ de dreads, tresses, extensions et soins pour cheveux naturels.',
+  telephone: '+1-514-909-1658',
   address: {
     '@type': 'PostalAddress',
+    streetAddress: '5142 Rue Jarry E',
     addressLocality: 'Montréal',
     addressRegion: 'QC',
+    postalCode: 'H1R 1Y4',
     addressCountry: 'CA',
   },
   geo: {
     '@type': 'GeoCoordinates',
-    latitude: 45.5017,
-    longitude: -73.5673,
+    latitude: 45.5872,
+    longitude: -73.5952,
   },
   areaServed: {
     '@type': 'City',
