@@ -53,6 +53,7 @@ function bookingHtml(d: BookingEmailData, audience: "client" | "admin" | "worker
       <tr><td style="padding:8px 0;color:#888;">Time</td><td style="padding:8px 0;text-align:right;">${d.bookingTime}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Total</td><td style="padding:8px 0;text-align:right;">${formatCurrency(d.servicePriceCents)}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Deposit</td><td style="padding:8px 0;text-align:right;">${formatCurrency(d.depositCents)} ${d.depositPaid ? "(paid)" : "(unpaid)"}</td></tr>
+      ${d.staffName ? `<tr><td style="padding:8px 0;color:#888;">Styliste</td><td style="padding:8px 0;text-align:right;font-weight:600;">${d.staffName}</td></tr>` : ""}
       ${showClientDetails ? `<tr><td style="padding:8px 0;color:#888;">Client</td><td style="padding:8px 0;text-align:right;">${d.clientName}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Email</td><td style="padding:8px 0;text-align:right;">${d.clientEmail}</td></tr>
       <tr><td style="padding:8px 0;color:#888;">Phone</td><td style="padding:8px 0;text-align:right;">${d.clientPhone || "—"}</td></tr>` : ""}
