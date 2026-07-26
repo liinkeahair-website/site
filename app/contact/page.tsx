@@ -3,13 +3,13 @@ import ContactPage from '@/components/contact-page'
 
 export const metadata: Metadata = {
   title: 'Contact',
-  description: 'Get in touch with LiinkeaHair in Montreal — contact us for bookings, questions, or to learn more about our hair services.',
+  description: 'Contacte LiinkeaHair à Montréal — pour tes réservations, questions ou pour en savoir plus sur nos services de coiffure.',
   alternates: {
     canonical: 'https://www.liinkeahair.com/contact',
   },
   openGraph: {
-    title: 'Contact | LiinkeaHair',
-    description: 'Get in touch with LiinkeaHair in Montreal — contact us for bookings, questions, or to learn more about our hair services.',
+    title: 'Contact | LiinkeaHair Montréal',
+    description: 'Contacte LiinkeaHair à Montréal — pour tes réservations, questions ou pour en savoir plus sur nos services de coiffure.',
     url: 'https://www.liinkeahair.com/contact',
   },
 }
