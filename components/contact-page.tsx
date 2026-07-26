@@ -39,20 +39,20 @@ function ContactContent() {
     {
       icon: MapPin,
       title: { en: "Visit Us", fr: "Visitez-nous" },
-      content: "123 Boulevard Saint-Laurent\nMontreal, QC H2X 2T5",
-      link: "https://maps.google.com"
+      content: "5142 Rue Jarry E\nMontréal, QC H1R 1Y4",
+      link: "https://maps.google.com/?q=5142+Rue+Jarry+E,+Montréal,+QC+H1R+1Y4"
     },
     {
       icon: Phone,
       title: { en: "Call Us", fr: "Appelez-nous" },
-      content: "(514) 555-HAIR\n(514) 555-4247",
-      link: "tel:+15145554247"
+      content: "(514) 909-1658",
+      link: "tel:+15149091658"
     },
     {
       icon: Mail,
       title: { en: "Email Us", fr: "Écrivez-nous" },
-      content: "info@liinkeahair.com\nbooking@liinkeahair.com",
-      link: "mailto:info@liinkeahair.com"
+      content: "liinkea_hair@hotmail.com",
+      link: "mailto:liinkea_hair@hotmail.com"
     },
     {
       icon: Clock,
@@ -277,8 +277,8 @@ function ContactContent() {
                   </h3>
                   <p className="text-sm text-charcoal/70">
                     {language === "en"
-                      ? "We're located in the heart of Montreal's Plateau neighborhood. Street parking available. Metro: Mont-Royal (5 min walk)"
-                      : "Nous sommes situés au cœur du quartier Plateau de Montréal. Stationnement de rue disponible. Métro: Mont-Royal (5 min à pied)"}
+                      ? "We're located on Rue Jarry Est in Montréal (Saint-Michel / Saint-Léonard). Street parking available."
+                      : "Nous sommes situés sur la rue Jarry Est à Montréal (Saint-Michel / Saint-Léonard). Stationnement de rue disponible."}
                   </p>
                 </div>
               </div>

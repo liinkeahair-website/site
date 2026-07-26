@@ -3,14 +3,14 @@ import BookingPage from '@/components/booking-page'
 import BookingComingSoon from '@/components/booking-coming-soon'
 
 export const metadata: Metadata = {
-  title: 'Book an Appointment',
-  description: 'Book your hair appointment with LiinkeaHair in Montreal — dreads, braids, extensions, natural hair, and more.',
+  title: 'Réservation en ligne',
+  description: 'Réserve ton rendez-vous avec LiinkeaHair à Montréal — locs, tresses, extensions, cheveux naturels et plus. Réservation en ligne simple et rapide.',
   alternates: {
     canonical: 'https://www.liinkeahair.com/booking',
   },
   openGraph: {
-    title: 'Book an Appointment | LiinkeaHair',
-    description: 'Book your hair appointment with LiinkeaHair in Montreal — dreads, braids, extensions, natural hair, and more.',
+    title: 'Réservation en ligne | LiinkeaHair Montréal',
+    description: 'Réserve ton rendez-vous avec LiinkeaHair à Montréal — locs, tresses, extensions, cheveux naturels et plus.',
     url: 'https://www.liinkeahair.com/booking',
   },
 }

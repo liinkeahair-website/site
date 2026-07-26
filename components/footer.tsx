@@ -107,18 +107,25 @@ export function Footer() {
             <ul className="space-y-3 text-sm text-background/70">
               <li className="flex items-start gap-2">
                 <MapPin className="h-4 w-4 mt-0.5 flex-shrink-0" />
-                <span>Montréal / Laval, QC</span>
+                <a
+                  href="https://maps.google.com/?q=5142+Rue+Jarry+E,+Montréal,+QC+H1R+1Y4"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-gold transition-colors"
+                >
+                  5142 Rue Jarry E, Montréal, QC H1R 1Y4
+                </a>
               </li>
               <li className="flex items-center gap-2">
                 <Phone className="h-4 w-4 flex-shrink-0" />
-                <a href="tel:+15141234567" className="hover:text-gold transition-colors">
-                  (514) 123-4567
+                <a href="tel:+15149091658" className="hover:text-gold transition-colors">
+                  (514) 909-1658
                 </a>
               </li>
               <li className="flex items-center gap-2">
                 <Mail className="h-4 w-4 flex-shrink-0" />
-                <a href="mailto:info@liinkeahair.com" className="hover:text-gold transition-colors">
-                  info@liinkeahair.com
+                <a href="mailto:liinkea_hair@hotmail.com" className="hover:text-gold transition-colors">
+                  liinkea_hair@hotmail.com
                 </a>
               </li>
             </ul>

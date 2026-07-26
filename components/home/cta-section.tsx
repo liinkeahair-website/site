@@ -43,14 +43,14 @@ export function CTASection() {
         </div>
 
         <div className="flex flex-col sm:flex-row items-center justify-center gap-6 text-foreground/80">
-          <a href="tel:+15141234567" className="flex items-center gap-2 hover:text-foreground transition-colors">
+          <a href="tel:+15149091658" className="flex items-center gap-2 hover:text-foreground transition-colors">
             <Phone className="h-4 w-4" />
-            <span>(514) 123-4567</span>
+            <span>(514) 909-1658</span>
           </a>
           <span className="hidden sm:block">|</span>
-          <a href="mailto:info@liinkeahair.com" className="flex items-center gap-2 hover:text-foreground transition-colors">
+          <a href="mailto:liinkea_hair@hotmail.com" className="flex items-center gap-2 hover:text-foreground transition-colors">
             <Mail className="h-4 w-4" />
-            <span>info@liinkeahair.com</span>
+            <span>liinkea_hair@hotmail.com</span>
           </a>
         </div>
       </div>

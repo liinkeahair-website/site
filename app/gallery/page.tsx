@@ -2,14 +2,14 @@ import type { Metadata } from 'next'
 import GalleryPage from '@/components/gallery-page'
 
 export const metadata: Metadata = {
-  title: 'Gallery',
-  description: 'See our work — retwist, locs, braids, natural hair, and extensions by LiinkeaHair, a hair stylist in Montreal.',
+  title: 'Galerie',
+  description: 'Découvre nos réalisations — retwist, locs, tresses, cheveux naturels et extensions par LiinkeaHair, coiffeuse à Montréal.',
   alternates: {
     canonical: 'https://www.liinkeahair.com/gallery',
   },
   openGraph: {
-    title: 'Gallery | LiinkeaHair',
-    description: 'See our work — retwist, locs, braids, natural hair, and extensions by LiinkeaHair, a hair stylist in Montreal.',
+    title: 'Galerie | LiinkeaHair Montréal',
+    description: 'Nos réalisations — retwist, locs, tresses, cheveux naturels et extensions par LiinkeaHair, coiffeuse à Montréal.',
     url: 'https://www.liinkeahair.com/gallery',
   },
 }

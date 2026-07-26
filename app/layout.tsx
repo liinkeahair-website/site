@@ -19,43 +19,45 @@ const montserrat = Montserrat({
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.liinkeahair.com'),
   title: {
-    default: 'LiinkeaHair | Hair Stylist in Montreal',
-    template: '%s | LiinkeaHair Montreal',
+    default: 'LiinkeaHair | Coiffeuse à Montréal — Tresses, Locs & Cheveux Naturels',
+    template: '%s | LiinkeaHair Montréal',
   },
   description:
-    'LiinkeaHair is a premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care. Book your appointment with LiinkeaHair today.',
+    'LiinkeaHair, coiffeuse à Montréal spécialisée en tresses, locs, twists, extensions et soins pour cheveux naturels. Prends ton rendez-vous en ligne dès aujourd\'hui. Hair stylist in Montreal.',
   applicationName: 'LiinkeaHair',
   authors: [{ name: 'LiinkeaHair' }],
   creator: 'LiinkeaHair',
   publisher: 'LiinkeaHair',
-  category: 'Hair Salon',
+  category: 'Salon de coiffure',
   keywords: [
     'LiinkeaHair',
     'Liinkea Hair',
     'Liinkea',
-    'hair stylist Montreal',
-    'hairstylist Montreal',
-    'Montreal hair stylist',
-    'Black hair stylist Montreal',
-    'braider Montreal',
-    'braids Montreal',
-    'box braids Montreal',
-    'knotless braids Montreal',
-    'locs Montreal',
-    'loc retwist Montreal',
-    'twists Montreal',
-    'natural hair Montreal',
-    'hair extensions Montreal',
-    'hair salon Montreal',
     'coiffeuse Montréal',
-    'tresses Montréal',
+    'coiffeuse afro Montréal',
     'salon de coiffure Montréal',
+    'tresses Montréal',
+    'tresses africaines Montréal',
+    'box braids Montréal',
+    'knotless braids Montréal',
+    'locs Montréal',
+    'dreadlocks Montréal',
+    'retwist locs Montréal',
+    'twists Montréal',
+    'coiffure cheveux naturels Montréal',
+    'soin cheveux naturels Montréal',
+    'extensions cheveux Montréal',
+    'coiffeuse cheveux afro Montréal',
+    'hair stylist Montreal',
+    'braids Montreal',
+    'natural hair Montreal',
   ],
   alternates: {
     canonical: 'https://www.liinkeahair.com',
     languages: {
-      'en-CA': 'https://www.liinkeahair.com',
       'fr-CA': 'https://www.liinkeahair.com',
+      'en-CA': 'https://www.liinkeahair.com',
+      'x-default': 'https://www.liinkeahair.com',
     },
   },
   icons: {
@@ -63,21 +65,21 @@ export const metadata: Metadata = {
     apple: '/og-image.jpg',
   },
   openGraph: {
-    title: 'LiinkeaHair | Hair Stylist in Montreal',
+    title: 'LiinkeaHair | Coiffeuse à Montréal — Tresses, Locs & Cheveux Naturels',
     description:
-      'Premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care.',
+      'Coiffeuse à Montréal spécialisée en tresses, locs, twists, extensions et soins pour cheveux naturels. Réserve ton rendez-vous en ligne.',
     url: 'https://www.liinkeahair.com',
     siteName: 'LiinkeaHair',
-    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'LiinkeaHair — hair stylist in Montreal' }],
+    images: [{ url: '/og-image.jpg', width: 1200, height: 630, alt: 'LiinkeaHair — coiffeuse à Montréal' }],
     type: 'website',
-    locale: 'en_CA',
-    alternateLocale: ['fr_CA'],
+    locale: 'fr_CA',
+    alternateLocale: ['en_CA'],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'LiinkeaHair | Hair Stylist in Montreal',
+    title: 'LiinkeaHair | Coiffeuse à Montréal',
     description:
-      'Premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care.',
+      'Coiffeuse à Montréal spécialisée en tresses, locs, twists, extensions et soins pour cheveux naturels.',
     images: ['/og-image.jpg'],
   },
   robots: {
@@ -103,41 +105,44 @@ const localBusinessSchema = {
   image: 'https://www.liinkeahair.com/og-image.jpg',
   logo: 'https://www.liinkeahair.com/og-image.jpg',
   description:
-    'Premium hair stylist in Montreal specializing in braids, locs, twists, extensions and natural hair care.',
+    'Salon de coiffure à Montréal spécialisé en dreads/locs, retwist, départ de dreads, tresses, extensions et soins pour cheveux naturels.',
+  telephone: '+1-514-909-1658',
   address: {
     '@type': 'PostalAddress',
-    addressLocality: 'Montreal',
+    streetAddress: '5142 Rue Jarry E',
+    addressLocality: 'Montréal',
     addressRegion: 'QC',
+    postalCode: 'H1R 1Y4',
     addressCountry: 'CA',
   },
   geo: {
     '@type': 'GeoCoordinates',
-    latitude: 45.5017,
-    longitude: -73.5673,
+    latitude: 45.5872,
+    longitude: -73.5952,
   },
   areaServed: {
     '@type': 'City',
-    name: 'Montreal',
+    name: 'Montréal',
   },
   priceRange: '$$',
   currenciesAccepted: 'CAD',
-  knowsLanguage: ['en', 'fr'],
+  knowsLanguage: ['fr-CA', 'en-CA'],
   sameAs: [
     'https://www.instagram.com/liinkeahair',
     'https://www.facebook.com/liinkeahair',
   ],
   hasOfferCatalog: {
     '@type': 'OfferCatalog',
-    name: 'Hair Services',
+    name: 'Services de coiffure',
     itemListElement: [
-      'Braids',
+      'Tresses',
       'Knotless Braids',
       'Box Braids',
-      'Locs & Loc Retwist',
+      'Locs & Retwist',
       'Twists',
-      'Hair Extensions',
-      'Natural Hair Care',
-      'Wash & Treatment',
+      'Extensions de cheveux',
+      'Soins cheveux naturels',
+      'Lavage & Traitement',
     ].map((service) => ({
       '@type': 'Offer',
       itemOffered: { '@type': 'Service', name: service },
@@ -151,7 +156,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="en" className={`${cormorant.variable} ${montserrat.variable}`}>
+    <html lang="fr-CA" className={`${cormorant.variable} ${montserrat.variable}`}>
       <body className="font-sans antialiased bg-background text-foreground">
         <script
           type="application/ld+json"
