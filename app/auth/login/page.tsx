@@ -67,7 +67,10 @@ function LoginForm() {
       return
     }
 
-    router.push(redirect)
+    // Route through /portal so super admins (who can access both the admin and
+    // staff dashboards) are asked which one to open. Staff and regular users
+    // are auto-forwarded by /portal to their correct destination.
+    router.push(`/portal?redirect=${encodeURIComponent(redirect)}`)
     router.refresh()
   }
 

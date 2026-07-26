@@ -229,6 +229,21 @@ export const translations: Translations = {
     en: "Confirmation email sent! Check your inbox.",
   },
   "auth.forgotPassword": { fr: "Mot de passe oublié?", en: "Forgot password?" },
+  "portal.title": { fr: "Où souhaitez-vous aller?", en: "Where would you like to go?" },
+  "portal.subtitle": {
+    fr: "Vous avez accès à deux tableaux de bord. Choisissez lequel ouvrir.",
+    en: "You have access to two dashboards. Choose which one to open.",
+  },
+  "portal.admin": { fr: "Tableau de bord Admin", en: "Admin Dashboard" },
+  "portal.adminDesc": {
+    fr: "Gérer les réservations, les services, le personnel et les paramètres.",
+    en: "Manage bookings, services, staff and settings.",
+  },
+  "portal.staff": { fr: "Mon tableau de bord Styliste", en: "My Staff Dashboard" },
+  "portal.staffDesc": {
+    fr: "Voir mon horaire, mes rendez-vous et mes disponibilités.",
+    en: "View my schedule, appointments and availability.",
+  },
 }
 
 interface LanguageContextType {
