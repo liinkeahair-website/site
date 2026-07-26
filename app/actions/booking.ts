@@ -214,9 +214,9 @@ export async function createBooking(data: BookingFormData) {
     return { error: error.message }
   }
 
-  if (booking) {
-    // Look up the assigned worker's email and name from their profile so we
-    // can send them a personal appointment notification.
+  if (booking && skipDeposit) {
+    // No deposit required (VIP/no-deposit users) — send confirmation email immediately
+    // since there is no Stripe webhook that will fire for this booking.
     let staffEmail: string | null = null
     let staffName: string | null = null
     if (data.staffId) {
@@ -240,13 +240,16 @@ export async function createBooking(data: BookingFormData) {
       bookingDate: data.bookingDate,
       bookingTime: data.bookingTime,
       servicePriceCents: data.servicePrice,
-      depositCents: skipDeposit ? 0 : (data.depositAmount ?? 0),
-      depositPaid: skipDeposit,
+      depositCents: 0,
+      depositPaid: true,
       notes: data.notes,
       staffEmail,
       staffName,
     })
   }
+  // For regular bookings (deposit required): email is sent by the Stripe webhook
+  // after checkout.session.completed fires — so the client gets a confirmed email
+  // with depositPaid: true rather than a premature pending one.
 
   revalidatePath("/admin")
   revalidatePath("/admin/calendar")
