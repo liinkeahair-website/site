@@ -25,6 +25,7 @@ import Stripe from "stripe"
 import { stripe } from "@/lib/stripe"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
+import { sendBookingEmails } from "@/lib/email"
 
 // Read the webhook secret at module level so a missing value is caught on
 // first request with a clear error rather than silently failing later.
@@ -81,7 +82,7 @@ export async function POST(req: NextRequest) {
     // ── Idempotency: read current state before writing ──────────────────────
     const { data: booking, error: readError } = await admin
       .from("bookings")
-      .select("id, user_id, service_price, deposit_paid, loyalty_points_earned")
+      .select("id, user_id, service_price, deposit_paid, loyalty_points_earned, client_name, client_email, client_phone, service_name, booking_date, booking_time, deposit_amount, notes, staff_id")
       .eq("id", bookingId)
       .maybeSingle()
 
@@ -127,6 +128,40 @@ export async function POST(req: NextRequest) {
         .from("bookings")
         .update({ loyalty_points_earned: POINTS_PER_BOOKING })
         .eq("id", bookingId)
+    }
+
+    // ── Send confirmation emails now that deposit is confirmed paid ──────────
+    try {
+      let staffEmail: string | null = null
+      let staffName: string | null = null
+      if (booking.staff_id) {
+        const { data: staffProfile } = await admin
+          .from("profiles")
+          .select("email, first_name, last_name")
+          .eq("staff_id", booking.staff_id)
+          .single()
+        if (staffProfile) {
+          staffEmail = staffProfile.email ?? null
+          staffName = [staffProfile.first_name, staffProfile.last_name].filter(Boolean).join(" ") || null
+        }
+      }
+      await sendBookingEmails({
+        bookingId: booking.id,
+        clientName: booking.client_name,
+        clientEmail: booking.client_email,
+        clientPhone: booking.client_phone ?? undefined,
+        serviceName: booking.service_name,
+        bookingDate: booking.booking_date,
+        bookingTime: booking.booking_time,
+        servicePriceCents: booking.service_price ?? 0,
+        depositCents: booking.deposit_amount ?? 0,
+        depositPaid: true,
+        notes: booking.notes ?? null,
+        staffEmail,
+        staffName,
+      })
+    } catch (emailErr) {
+      console.error("[Webhook] Email send failed (booking still confirmed):", emailErr)
     }
 
     revalidatePath("/admin")
