@@ -48,6 +48,7 @@ import {
   adjustLoyaltyPoints,
   getLoyaltyTransactions,
   createClientAccount,
+  deleteClient,
 } from "@/app/actions/admin"
 import type {
   Profile,
@@ -76,6 +77,11 @@ export default function AdminClientsPage({ isSuperAdmin }: { isSuperAdmin: boole
   const [createForm, setCreateForm] = useState({ email: "", password: "", firstName: "", lastName: "", phone: "" })
   const [createError, setCreateError] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
+
+  // Delete client confirmation
+  const [confirmDelete, setConfirmDelete] = useState<Profile | null>(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   useEffect(() => {
     loadClients()
@@ -186,6 +192,30 @@ export default function AdminClientsPage({ isSuperAdmin }: { isSuperAdmin: boole
     setCreateOpen(false)
     setCreateForm({ email: "", password: "", firstName: "", lastName: "", phone: "" })
     await loadClients()
+  }
+
+  async function handleDeleteClient() {
+    if (!confirmDelete) return
+    setDeleting(true)
+    setDeleteError(null)
+    const res = await deleteClient(confirmDelete.id)
+    setDeleting(false)
+    const err = (res as { error?: string }).error
+    if (err) {
+      setDeleteError(
+        err === "cannot_delete_staff"
+          ? language === "fr"
+            ? "Impossible de supprimer un compte administrateur ou styliste."
+            : "Cannot delete an admin or stylist account."
+          : err,
+      )
+      return
+    }
+    const deletedId = confirmDelete.id
+    setClients((prev) => prev.filter((c) => c.id !== deletedId))
+    setConfirmDelete(null)
+    // Close the detail dialog if the deleted client was open
+    if (selectedClient?.id === deletedId) setSelectedClient(null)
   }
 
   const filteredClients = clients.filter((client) => {
@@ -604,8 +634,70 @@ export default function AdminClientsPage({ isSuperAdmin }: { isSuperAdmin: boole
                   )}
                 </TabsContent>
               </Tabs>
+
+              {/* Danger zone — super admin only */}
+              {isSuperAdmin && (
+                <div className="pt-4 border-t">
+                  <Button
+                    variant="outline"
+                    className="w-full text-destructive border-destructive/30 hover:bg-destructive/10 hover:text-destructive gap-2"
+                    onClick={() => {
+                      setDeleteError(null)
+                      setConfirmDelete(selectedClient)
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    {language === "fr" ? "Supprimer ce client" : "Delete this client"}
+                  </Button>
+                </div>
+              )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete confirmation dialog */}
+      <Dialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o && !deleting) { setConfirmDelete(null); setDeleteError(null) } }}
+      >
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="font-serif flex items-center gap-2 text-destructive">
+              <Trash2 className="h-5 w-5" />
+              {language === "fr" ? "Supprimer le client" : "Delete client"}
+            </DialogTitle>
+            <DialogDescription>
+              {language === "fr"
+                ? `Cette action est irréversible. Le compte de ${confirmDelete?.first_name ?? ""} ${confirmDelete?.last_name ?? ""} sera supprimé définitivement, avec ses points et ses notes. L'historique des rendez-vous est conservé mais anonymisé.`
+                : `This action cannot be undone. ${confirmDelete?.first_name ?? ""} ${confirmDelete?.last_name ?? ""}'s account will be permanently deleted, along with their points and notes. Appointment history is kept but anonymized.`}
+            </DialogDescription>
+          </DialogHeader>
+
+          {deleteError && (
+            <p className="text-sm text-destructive">{deleteError}</p>
+          )}
+
+          <div className="flex gap-2 pt-2">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => { setConfirmDelete(null); setDeleteError(null) }}
+              disabled={deleting}
+            >
+              {language === "fr" ? "Annuler" : "Cancel"}
+            </Button>
+            <Button
+              className="flex-1 bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleDeleteClient}
+              disabled={deleting}
+            >
+              {deleting
+                ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{language === "fr" ? "Suppression..." : "Deleting..."}</>
+                : <><Trash2 className="h-4 w-4 mr-2" />{language === "fr" ? "Supprimer" : "Delete"}</>
+              }
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 

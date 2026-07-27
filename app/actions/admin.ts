@@ -629,6 +629,43 @@ export async function createClientAccount(input: {
   return { success: true }
 }
 
+export async function deleteClient(clientId: string) {
+  const { isAdmin, isSuperAdmin } = await requireAdmin()
+  if (!isAdmin) return { error: "Unauthorized" }
+  if (!isSuperAdmin) return { error: "Unauthorized: super admin only" }
+
+  const admin = createAdminClient()
+
+  // Don't allow deleting an admin/staff account from the client list.
+  const { data: target } = await admin
+    .from("profiles")
+    .select("is_admin, staff_id")
+    .eq("id", clientId)
+    .maybeSingle()
+  if (target?.is_admin || target?.staff_id) {
+    return { error: "cannot_delete_staff" }
+  }
+
+  // Clean up dependent rows first so nothing is orphaned. Bookings are kept for
+  // historical records but detached from the deleted account (user_id -> null).
+  await admin.from("client_notes").delete().eq("client_id", clientId)
+  await admin.from("loyalty_transactions").delete().eq("profile_id", clientId)
+  await admin.from("bookings").update({ user_id: null }).eq("user_id", clientId)
+
+  const { error: profileError } = await admin.from("profiles").delete().eq("id", clientId)
+  if (profileError) return { error: profileError.message }
+
+  // Remove the underlying auth user so the email can be reused. Ignore a
+  // "user not found" error (guest profiles may have no auth user).
+  const { error: authError } = await admin.auth.admin.deleteUser(clientId)
+  if (authError && !/not found/i.test(authError.message)) {
+    return { error: authError.message }
+  }
+
+  revalidatePath("/admin/clients")
+  return { success: true }
+}
+
 // ──────────────────────────────────────────
 // CLIENTS / PROFILES
 // Staff sees only clients who have a booking assigned to their staff_id.
@@ -920,7 +957,7 @@ export async function getAdminStats() {
   }
 }
 
-// ──────────────────────────────────────────
+// ─────────────────────────���────────────────
 // NEW BOOKING NOTIFICATIONS
 // Staff sees only their own unseen bookings.
 // ──────────────────────────────────────────
