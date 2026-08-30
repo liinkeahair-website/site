@@ -39,39 +39,56 @@ function LoginForm() {
       setLoading(false)
       return
     }
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim().toLowerCase(),
-      password,
-    })
 
-    if (error) {
-      // Surface the specific cause instead of collapsing everything into
-      // "invalid credentials" — this is what makes per-user login issues
-      // (e.g. unconfirmed email) diagnosable.
-      const msg = (error.message || "").toLowerCase()
-      const code = (error as { code?: string }).code || ""
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim().toLowerCase(),
+        password,
+      })
 
-      if (msg.includes("email not confirmed") || code === "email_not_confirmed") {
-        setNeedsConfirmation(true)
-        setError(t("auth.error.unconfirmed"))
-      } else if (error.status === 429 || code === "over_request_rate_limit") {
-        setError(t("auth.error.rateLimit"))
-      } else if (msg.includes("invalid login credentials") || code === "invalid_credentials") {
-        setError(t("auth.error.invalid"))
-      } else {
-        // Log the raw error so unexpected cases can be diagnosed from logs.
-        console.log("[v0] Login error:", error.status, code, error.message)
-        setError(t("auth.error.generic"))
+      if (error) {
+        // Surface the specific cause instead of collapsing everything into
+        // "invalid credentials" — this is what makes per-user login issues
+        // (e.g. unconfirmed email) diagnosable.
+        const msg = (error.message || "").toLowerCase()
+        const code = (error as { code?: string }).code || ""
+
+        if (msg.includes("email not confirmed") || code === "email_not_confirmed") {
+          setNeedsConfirmation(true)
+          setError(t("auth.error.unconfirmed"))
+        } else if (error.status === 429 || code === "over_request_rate_limit") {
+          setError(t("auth.error.rateLimit"))
+        } else if (
+          msg.includes("invalid login credentials") ||
+          msg.includes("invalid email or password") ||
+          code === "invalid_credentials"
+        ) {
+          setError(t("auth.error.invalid"))
+        } else {
+          // Unknown Supabase error shape — show the raw message on screen
+          // (not just the console) so it's diagnosable without DevTools access.
+          console.log("[v0] Login error:", error.status, code, error.message)
+          setError(`${t("auth.error.generic")} (${error.status ?? "?"}: ${error.message || code || "unknown"})`)
+        }
+        setLoading(false)
+        return
       }
-      setLoading(false)
-      return
-    }
 
-    // Route through /portal so super admins (who can access both the admin and
-    // staff dashboards) are asked which one to open. Staff and regular users
-    // are auto-forwarded by /portal to their correct destination.
-    router.push(`/portal?redirect=${encodeURIComponent(redirect)}`)
-    router.refresh()
+      // Route through /portal so super admins (who can access both the admin
+      // and staff dashboards) are asked which one to open. Staff and regular
+      // users are auto-forwarded by /portal to their correct destination.
+      router.push(`/portal?redirect=${encodeURIComponent(redirect)}`)
+      router.refresh()
+    } catch (err) {
+      // A thrown exception here (not a returned {error}) almost always means
+      // the request never reached Supabase — e.g. wrong/misconfigured
+      // NEXT_PUBLIC_SUPABASE_URL, an expired anon key, or a network/CORS
+      // failure. Surface the raw message so it's diagnosable without DevTools.
+      const msg = err instanceof Error ? err.message : String(err)
+      console.log("[v0] Login exception:", msg)
+      setError(`${t("auth.error.generic")} — ${msg}`)
+      setLoading(false)
+    }
   }
 
   const handleResendConfirmation = async () => {
