@@ -1,6 +1,6 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/db/session"
 import { revalidatePath } from "next/cache"
 
 export async function createProgramRegistration(data: {
@@ -13,12 +13,12 @@ export async function createProgramRegistration(data: {
   experienceLevel: string
   message?: string
 }) {
-  const supabase = await createClient()
+  const salon = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
-  const { data: registration, error } = await supabase
+  const { data: registration, error } = await salon
     .from("program_registrations")
     .insert({
       profile_id: user?.id ?? null,

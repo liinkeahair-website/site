@@ -21,7 +21,9 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Badge } from "@/components/ui/badge"
 import { Calendar } from "@/components/ui/calendar"
 import { Separator } from "@/components/ui/separator"
-import { localDateStr } from "@/lib/date"
+import { calendarDate, earliestDay, serviceMinutes } from '@/lib/appointment-times'
+import useSWR from 'swr'
+import { ScheduleError } from '@/components/schedule-error'
 import { loadStripe } from "@stripe/stripe-js"
 import { EmbeddedCheckoutProvider, EmbeddedCheckout } from "@stripe/react-stripe-js"
 import {
@@ -32,7 +34,7 @@ import {
   User,
 } from "lucide-react"
 import type { AddOn, Staff } from "@/lib/types/database"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -58,14 +60,20 @@ export default function BookingPage() {
   const [currentStep, setCurrentStep] = useState<Step>(1)
   const [selectedCategory, setSelectedCategory] = useState<ServiceCategory | null>(null)
   const [selectedService, setSelectedService] = useState<Service | null>(null)
-  const [eligibleStaff, setEligibleStaff] = useState<Staff[]>([])
-  const [loadingStaff, setLoadingStaff] = useState(false)
-  const [selectedStaff, setSelectedStaff] = useState<Staff | null>(null)
+  const staffQuery = useSWR(selectedService ? ['eligible', selectedService.category] : null,
+    ([, category]) => getEligibleStaff(category), { shouldRetryOnError: false, revalidateOnFocus: false })
+  const eligibleStaff = staffQuery.error ? [] : staffQuery.data ?? []
+  const loadingStaff = staffQuery.isValidating
+  const [staffId, setStaffId] = useState<string | null>(null)
+  const selectedStaff = eligibleStaff.length === 1 ? eligibleStaff[0] : eligibleStaff.find(s => s.id === staffId) ?? null
   const [selectedAddOns, setSelectedAddOns] = useState<AddOn[]>([])
   const [selectedDate, setSelectedDate] = useState<Date | undefined>()
   const [selectedTime, setSelectedTime] = useState<string | null>(null)
-  const [availableSlots, setAvailableSlots] = useState<string[]>([])
-  const [loadingSlots, setLoadingSlots] = useState(false)
+  const slotQuery = useSWR(selectedDate && selectedStaff && selectedService ?
+    ['starts', calendarDate(selectedDate), selectedStaff.id, serviceMinutes(selectedService.duration)] as const : null,
+    ([, date, id, duration]) => getAvailableTimeSlots(date, id, duration), { shouldRetryOnError: false, revalidateOnFocus: false })
+  const availableSlots = slotQuery.error ? [] : slotQuery.data ?? []
+  const loadingSlots = slotQuery.isValidating
   const [contactInfo, setContactInfo] = useState({
     name: "",
     email: "",
@@ -77,46 +85,13 @@ export default function BookingPage() {
   const [userEmailLocked, setUserEmailLocked] = useState(false)
 
   // Pre-fill contact info from logged-in session
-  useEffect(() => {
-    const supabase = createClient()
-    if (!supabase) return
-    supabase.auth.getUser().then(({ data }) => {
-      const user = data?.user
-      if (!user) return
-      const meta = user.user_metadata ?? {}
-      const name = meta.full_name || meta.name || `${meta.first_name ?? ""} ${meta.last_name ?? ""}`.trim() || ""
-      setContactInfo((prev) => ({
-        ...prev,
-        email: user.email ?? prev.email,
-        name: name || prev.name,
-      }))
-      if (user.email) setUserEmailLocked(true)
-    })
-  }, [])
-
-  // Load eligible staff whenever a service is selected
-  useEffect(() => {
-    if (!selectedService) return
-    setLoadingStaff(true)
-    getEligibleStaff(selectedService.category).then((staff) => {
-      setEligibleStaff(staff)
-      // Auto-select if only one stylist
-      if (staff.length === 1) setSelectedStaff(staff[0])
-      setLoadingStaff(false)
-    })
-  }, [selectedService])
-
-  // Load available time slots when date or staff changes
-  useEffect(() => {
-    if (!selectedDate || !selectedStaff) return
-    setLoadingSlots(true)
-    setSelectedTime(null)
-    const dateStr = localDateStr(selectedDate)
-    getAvailableTimeSlots(dateStr, selectedStaff.id).then((slots) => {
-      setAvailableSlots(slots)
-      setLoadingSlots(false)
-    })
-  }, [selectedDate, selectedStaff])
+  const {data:session}=authClient.useSession()
+  useEffect(()=>{
+    if(!session?.user)return
+    const {email,name}=session.user
+    setContactInfo(prev=>({...prev,email,name:prev.name||name}))
+    setUserEmailLocked(true)
+  },[session?.user])
 
   // Calculate total price
   const calculateTotal = () => {
@@ -130,7 +105,7 @@ export default function BookingPage() {
 
   const handleServiceSelect = (service: Service) => {
     setSelectedService(service)
-    setSelectedStaff(null)
+    setStaffId(null)
     setSelectedAddOns([])
     setSelectedDate(undefined)
     setSelectedTime(null)
@@ -164,14 +139,7 @@ export default function BookingPage() {
 
     setIsSubmitting(true)
 
-    const parseDuration = (d: string): number => {
-      const lower = d.toLowerCase()
-      const firstNumMatch = lower.match(/(\d+(?:\.\d+)?)/)
-      if (!firstNumMatch) return 60
-      const num = parseFloat(firstNumMatch[1])
-      if (lower.includes("min")) return Math.round(num)
-      return Math.round(num * 60)
-    }
+    const parseDuration = serviceMinutes
 
     const bookingData: BookingFormData = {
       staffId: selectedStaff.id,
@@ -180,7 +148,7 @@ export default function BookingPage() {
       servicePrice: calculateTotal() * 100,
       serviceDuration: parseDuration(selectedService.duration),
       addOns: selectedAddOns,
-      bookingDate: localDateStr(selectedDate),
+      bookingDate: calendarDate(selectedDate),
       bookingTime: selectedTime,
       clientName: contactInfo.name,
       clientEmail: contactInfo.email,
@@ -197,9 +165,7 @@ export default function BookingPage() {
       if (result.error === "slot_taken") {
         alert(t("booking.slotTaken"))
         // Refresh slots so the user sees the updated availability
-        const dateStr = localDateStr(selectedDate)
-        const slots = await getAvailableTimeSlots(dateStr, selectedStaff.id)
-        setAvailableSlots(slots)
+        void slotQuery.mutate()
         setSelectedTime(null)
         setCurrentStep(4)
       } else {
@@ -241,7 +207,7 @@ export default function BookingPage() {
       case 1: return selectedService !== null
       case 2: return selectedStaff !== null
       case 3: return true
-      case 4: return selectedDate !== null && selectedTime !== null
+      case 4: return !loadingSlots && !!selectedDate && !!selectedTime && availableSlots.includes(selectedTime)
       case 5: return !!(contactInfo.name && contactInfo.email && contactInfo.phone)
       default: return true
     }
@@ -249,7 +215,10 @@ export default function BookingPage() {
 
   const handleNext = () => {
     if (currentStep === 5) {
-      handleSubmitBooking()
+      void handleSubmitBooking().catch(() => {
+        setIsSubmitting(false)
+        alert(language === 'fr' ? 'Réservation non vérifiée. Appelez le 514 909-1658 avant de réessayer.' : 'Booking unverified. Call 514 909-1658 before trying again.')
+      })
     } else if (currentStep < 7) {
       setCurrentStep((currentStep + 1) as Step)
     }
@@ -261,21 +230,8 @@ export default function BookingPage() {
     }
   }
 
-  // Disable dates before opening (July 10 2026), Sundays, Mondays,
-  // and any date where every slot would be within the 16-hour advance booking window.
-  const disabledDays = (date: Date) => {
-    const openingDate = new Date("2026-07-10")
-    openingDate.setHours(0, 0, 0, 0)
-    const day = date.getDay()
-    if (date < openingDate || day === 0 || day === 1) return true
-    // Disable dates whose last possible slot (23:30) is still within 16h from now.
-    // Use end-of-day (23:59) as a conservative proxy so partial days are not
-    // blocked — the server will silently drop individual slots that are too close.
-    const endOfDay = new Date(date)
-    endOfDay.setHours(23, 59, 59, 999)
-    const cutoff = Date.now() + 16 * 60 * 60 * 1000
-    return endOfDay.getTime() < cutoff
-  }
+  const firstDay = earliestDay()
+  const disabledDays = (date: Date) => calendarDate(date) < firstDay
 
   return (
     <div className="min-h-screen bg-background pt-20 pb-12">
@@ -306,7 +262,7 @@ export default function BookingPage() {
                 {currentStep > step.id ? <Check className="w-4 h-4" /> : step.id}
               </div>
               <span
-                className={`hidden sm:block mx-2 text-sm ${
+                className={`sr-only md:not-sr-only md:mx-1 md:text-sm ${
                   currentStep >= step.id ? "text-foreground" : "text-muted-foreground"
                 }`}
               >
@@ -314,7 +270,7 @@ export default function BookingPage() {
               </span>
               {index < steps.length - 1 && (
                 <div
-                  className={`w-8 h-0.5 mx-1 ${
+                  className={`w-1 sm:w-3 h-0.5 mx-0.5 ${
                     currentStep > step.id ? "bg-gold" : "bg-muted"
                   }`}
                 />
@@ -427,11 +383,13 @@ export default function BookingPage() {
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="w-6 h-6 animate-spin" />
                   </div>
-                ) : eligibleStaff.length === 0 ? (
+                ) : staffQuery.error ? (
+                    <ScheduleError fr={language === 'fr'} customer retry={() => staffQuery.mutate()} />
+                  ) : eligibleStaff.length === 0 ? (
                   <p className="text-muted-foreground text-center py-8">
                     {language === "fr"
-                      ? "Aucun styliste disponible pour ce service."
-                      : "No stylist available for this service."}
+                      ? "Réservation en ligne suspendue. Contactez le salon pour réserver."
+                      : "Online booking is paused. Contact the salon to book."} <a className="underline" href="/contact">Contact</a>
                   </p>
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-2">
@@ -439,7 +397,7 @@ export default function BookingPage() {
                       <button
                         key={staff.id}
                         type="button"
-                        onClick={() => setSelectedStaff(staff)}
+                        onClick={() => { setStaffId(staff.id); handleDateSelect(undefined) }}
                         className={`flex items-center gap-4 p-4 rounded-xl border-2 text-left transition-all hover:border-gold ${
                           selectedStaff?.id === staff.id
                             ? "border-gold bg-gold/5"
@@ -575,6 +533,8 @@ export default function BookingPage() {
                         <div className="flex items-center justify-center py-8">
                           <Loader2 className="w-6 h-6 animate-spin" />
                         </div>
+                      ) : slotQuery.error ? (
+                        <ScheduleError fr={language === 'fr'} customer retry={() => slotQuery.mutate()} />
                       ) : availableSlots.length > 0 ? (
                         <div className="grid grid-cols-3 gap-2">
                           {availableSlots.map((slot) => (

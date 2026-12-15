@@ -1,28 +1,28 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/db/session"
 import { revalidatePath } from "next/cache"
 
 export async function signOut() {
-  const supabase = await createClient()
-  await supabase.auth.signOut()
+  const salon = await createClient()
+  await salon.auth.signOut()
   revalidatePath("/", "layout")
 }
 
 export async function getUser() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const salon = await createClient()
+  const { data: { user } } = await salon.auth.getUser()
   return user
 }
 
 export async function getProfile() {
   try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const salon = await createClient()
+    const { data: { user } } = await salon.auth.getUser()
     
     if (!user) return null
     
-    const { data: profile } = await supabase
+    const { data: profile } = await salon
       .from("profiles")
       .select("*")
       .eq("id", user.id)
@@ -35,12 +35,12 @@ export async function getProfile() {
 }
 
 export async function isAdmin() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const salon = await createClient()
+  const { data: { user } } = await salon.auth.getUser()
   
   if (!user) return false
   
-  const { data: profile } = await supabase
+  const { data: profile } = await salon
     .from("profiles")
     .select("is_admin")
     .eq("id", user.id)
@@ -50,8 +50,8 @@ export async function isAdmin() {
 }
 
 export async function updateProfile(formData: FormData) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
+  const salon = await createClient()
+  const { data: { user } } = await salon.auth.getUser()
   
   if (!user) {
     return { error: "Not authenticated" }
@@ -61,7 +61,7 @@ export async function updateProfile(formData: FormData) {
   const lastName = formData.get("lastName") as string
   const phone = formData.get("phone") as string
   
-  const { error } = await supabase
+  const { error } = await salon
     .from("profiles")
     .update({
       first_name: firstName,

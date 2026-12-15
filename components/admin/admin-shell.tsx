@@ -1,9 +1,10 @@
 "use client"
+import { PasswordLink } from '@/components/auth/password-link'
 
 import { useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
 import { useLanguage } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import type { AdminRole } from "@/lib/auth/admin"
@@ -48,10 +49,7 @@ export function AdminShell({ children, isSuperAdmin, isStaff }: AdminShellProps)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const handleLogout = async () => {
-    const supabase = createClient()
-    if (supabase) {
-      await supabase.auth.signOut()
-    }
+    await authClient.signOut()
     router.push("/")
     router.refresh()
   }
@@ -114,6 +112,7 @@ export function AdminShell({ children, isSuperAdmin, isStaff }: AdminShellProps)
           {/* Footer */}
           <div className="p-4 border-t border-ivory/10 space-y-1">
             <NotificationBell variant="sidebar" />
+            <PasswordLink />
             <Button
               variant="ghost"
               className="w-full justify-start text-ivory/70 hover:text-ivory hover:bg-ivory/10"

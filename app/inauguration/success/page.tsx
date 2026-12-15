@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { completeInaugurationSignup } from "@/app/actions/stripe"
-import { createClient } from "@/lib/supabase/client"
+
 
 function SuccessContent() {
   const params = useSearchParams()
@@ -39,13 +39,7 @@ function SuccessContent() {
       return
     }
 
-    // Auto sign-in
-    if ("email" in result && result.email) {
-      const supabase = createClient()
-      if (supabase) {
-        await supabase.auth.signInWithPassword({ email: result.email, password })
-      }
-    }
+
 
     setDone(true)
     setLoading(false)

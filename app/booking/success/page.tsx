@@ -4,10 +4,10 @@ import { useEffect, useState, Suspense } from "react"
 import { useSearchParams, useRouter } from "next/navigation"
 import Link from "next/link"
 import { useLanguage } from "@/lib/i18n"
-import { createClient } from "@/lib/supabase/client"
+
 import { getCheckoutSession } from "@/app/actions/stripe"
 import {
-  updateBookingDepositStatus,
+
   createAccountFromBooking,
 } from "@/app/actions/booking"
 import { Button } from "@/components/ui/button"
@@ -50,29 +50,10 @@ function BookingSuccessContent() {
 
   useEffect(() => {
     async function verifyPayment() {
-      if (!sessionId || !bookingId) {
-        setLoading(false)
-        return
-      }
-
-      const session = await getCheckoutSession(sessionId)
-
-      if (
-        "paymentStatus" in session &&
-        session.paymentStatus === "paid" &&
-        session.paymentIntentId
-      ) {
-        await updateBookingDepositStatus(bookingId, session.paymentIntentId)
-        setPaymentSuccess(true)
-      }
-
-      // Decide whether to ask for a password: only if the user is not signed in.
-      const supabase = createClient()
-      if (supabase) {
-        const {
-          data: { user },
-        } = await supabase.auth.getUser()
-        setNeedsAccount(!user)
+      if(bookingId){
+        const result=await getCheckoutSession(sessionId,bookingId)
+        setPaymentSuccess(result.success)
+        setNeedsAccount(result.success && !!sessionId && !result.linked)
       }
 
       setLoading(false)
@@ -85,11 +66,11 @@ function BookingSuccessContent() {
     e.preventDefault()
     setAccountError(null)
 
-    if (password.length < 6) {
+    if (password.length < 8) {
       setAccountError(
         language === "fr"
-          ? "Mot de passe trop court (minimum 6 caractères)"
-          : "Password too short (minimum 6 characters)",
+          ? "Mot de passe trop court (minimum 8 caractères)"
+          : "Password too short (minimum 8 characters)",
       )
       return
     }
@@ -101,10 +82,10 @@ function BookingSuccessContent() {
       )
       return
     }
-    if (!bookingId) return
+    if(!bookingId||!sessionId)return
 
     setAccountSubmitting(true)
-    const result = await createAccountFromBooking({ bookingId, password })
+    const result=await createAccountFromBooking({bookingId,password,sessionId})
     setAccountSubmitting(false)
 
     if ("error" in result && result.error) {
@@ -175,7 +156,7 @@ function BookingSuccessContent() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   required
-                  minLength={6}
+                  minLength={8}
                   autoComplete="new-password"
                 />
               </div>
@@ -192,7 +173,7 @@ function BookingSuccessContent() {
                   value={confirmPassword}
                   onChange={(e) => setConfirmPassword(e.target.value)}
                   required
-                  minLength={6}
+                  minLength={8}
                   autoComplete="new-password"
                 />
               </div>

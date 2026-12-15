@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
 import { useLanguage } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -13,10 +13,7 @@ export function AccessDenied() {
   const router = useRouter()
 
   const handleSignOut = async () => {
-    const supabase = createClient()
-    if (supabase) {
-      await supabase.auth.signOut()
-    }
+    await authClient.signOut()
     router.push("/auth/login?redirect=/admin")
     router.refresh()
   }

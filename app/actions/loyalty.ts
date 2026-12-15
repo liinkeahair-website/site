@@ -1,15 +1,15 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/db/session"
 
 export async function getMyLoyaltyTransactions() {
   try {
-    const supabase = await createClient()
+    const salon = await createClient()
     const {
       data: { user },
-    } = await supabase.auth.getUser()
+    } = await salon.auth.getUser()
     if (!user) return []
-    const { data } = await supabase
+    const { data } = await salon
       .from("loyalty_transactions")
       .select("*")
       .eq("profile_id", user.id)

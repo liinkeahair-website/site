@@ -1,7 +1,7 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { createClient } from "@/lib/db/session"
+import { createAdminClient } from "@/lib/db/queries"
 import { revalidatePath } from "next/cache"
 import { localDateStr, localDateStrOffset } from "@/lib/date"
 import type { Booking, Staff, StaffAvailability, StaffAvailabilityOverride } from "@/lib/types/database"
@@ -16,28 +16,28 @@ import type { Booking, Staff, StaffAvailability, StaffAvailabilityOverride } fro
 //   - anyone else → Forbidden
 // ─────────────────────────────────────────────────────────────
 async function requireStaffAccess(requestedStaffId?: string | null) {
-  const supabase = await createClient()
+  const salon = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
   if (!user) {
-    return { error: "Unauthorized" as const, supabase, user: null, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
+    return { error: "Unauthorized" as const, salon, user: null, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
   }
 
-  const { data: profile } = await supabase
+  const { data: profile } = await salon
     .from("profiles")
     .select("role, staff_id, is_admin")
     .eq("id", user.id)
     .single()
 
   const role = profile?.role ?? null
-  const isSuperAdmin = role === "super_admin"
+  const isSuperAdmin = profile?.is_admin === true && role === "super_admin"
   const isStaffRole = role === "staff"
   const ownStaffId = (profile?.staff_id ?? null) as string | null
 
-  if (!isSuperAdmin && !isStaffRole) {
-    return { error: "Forbidden" as const, supabase, user, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
+  if (!isSuperAdmin && (!isStaffRole || !ownStaffId)) {
+    return { error: "Forbidden" as const, salon, user, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
   }
 
   // Staff always sees only their own data — requestedStaffId is ignored
@@ -49,7 +49,7 @@ async function requireStaffAccess(requestedStaffId?: string | null) {
     effectiveStaffId = requestedStaffId ?? null
   }
 
-  return { error: null, supabase, user, effectiveStaffId, isSuperAdmin, ownStaffId }
+  return { error: null, salon, user, effectiveStaffId, isSuperAdmin, ownStaffId }
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -139,7 +139,7 @@ export async function getStaffBookingsByRange(
   requestedStaffId?: string | null
 ): Promise<Booking[]> {
   const ctx = await requireStaffAccess(requestedStaffId)
-  if (ctx.error) return []
+  if (ctx.error) throw new Error('Calendar unavailable')
 
   const admin = createAdminClient()
   let query = admin
@@ -154,8 +154,9 @@ export async function getStaffBookingsByRange(
     query = query.eq("staff_id", ctx.effectiveStaffId)
   }
 
-  const { data } = await query
-  return (data ?? []) as Booking[]
+  const { data, error } = await query
+  if (error || !data) throw new Error('Calendar unavailable')
+  return data as Booking[]
 }
 
 export async function updateStaffBookingStatus(
@@ -432,7 +433,8 @@ export async function createStaffOverride(params: {
     .order("booking_date", { ascending: true })
     .order("booking_time", { ascending: true })
 
-  const rawConflicts = conflictingBookings ?? []
+  if (!conflictingBookings) return { success: false, error: 'Could not verify appointments. Please retry.' }
+  const rawConflicts = conflictingBookings
 
   const toMins = (t: string) => {
     const [h, m] = t.split(":").map(Number)
@@ -445,24 +447,16 @@ export async function createStaffOverride(params: {
   }
   const MIN_DURATION = 180 // every booking blocks at least 3 hours
 
-  // For custom_hours, flag bookings whose *effective time range* overlaps the
-  // new window — not just their start time. A booking starting at 14:30 with
-  // 180 min effective duration ends at 17:30, so it conflicts with endTime=16:00.
+  // Only appointments extending outside the replacement shift need review.
   const conflicts: OverrideConflict[] = rawConflicts
     .filter((b) => {
       if (params.type === "unavailable") return true
-      // custom_hours: conflict if booking's effective range overlaps [startTime, endTime)
       const effectiveDuration = Math.max(b.service_duration ?? 0, MIN_DURATION)
       const bookingStartMins = toMins(b.booking_time)
       const bookingEndMins   = bookingStartMins + effectiveDuration
       const windowStartMins  = toMins(params.startTime!)
       const windowEndMins    = toMins(params.endTime!)
-      // Overlap if booking starts before window ends AND booking ends after window starts
-      return bookingStartMins < windowEndMins && bookingEndMins > windowStartMins
-        // Also flag if booking starts before the window (early conflict)
-        || bookingStartMins < windowStartMins
-        // Also flag if booking's effective end exceeds the window's end
-        || bookingEndMins > windowEndMins
+      return bookingStartMins < windowStartMins || bookingEndMins > windowEndMins
     })
     .map((b) => {
       const effectiveDuration = Math.max(b.service_duration ?? 0, MIN_DURATION)

@@ -211,7 +211,7 @@ export const translations: Translations = {
   "auth.signupSuccess": { fr: "Inscription réussie! Vérifiez votre courriel.", en: "Sign up successful! Check your email." },
   "auth.error.invalid": { fr: "Courriel ou mot de passe incorrect", en: "Incorrect email or password" },
   "auth.error.email": { fr: "Courriel invalide", en: "Invalid email" },
-  "auth.error.password": { fr: "Mot de passe trop court (min 6 caractères)", en: "Password too short (min 6 characters)" },
+  "auth.error.password": { fr: "Mot de passe trop court (min 8 caractères)", en: "Password too short (min 8 characters)" },
   "auth.error.passwordMatch": { fr: "Les mots de passe ne correspondent pas", en: "Passwords don't match" },
   "auth.error.unconfirmed": {
     fr: "Votre courriel n'est pas encore confirmé. Vérifiez votre boîte de réception (et vos indésirables).",

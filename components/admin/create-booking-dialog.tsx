@@ -1,6 +1,8 @@
 "use client"
 
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect } from 'react'
+import useSWR from 'swr'
+import { ScheduleError } from '@/components/schedule-error'
 import { useLanguage } from "@/lib/i18n"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
@@ -77,8 +79,10 @@ export default function CreateBookingDialog({ open, onOpenChange, defaultDate, o
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof FormState, string>>>({})
   const [staffList, setStaffList] = useState<Staff[]>([])
   const [staffLoading, setStaffLoading] = useState(false)
-  const [slots, setSlots] = useState<string[]>([])
-  const [slotsLoading, setSlotsLoading] = useState(false)
+  const available = useSWR(open && form.staffId && form.bookingDate ? ['manual', form.staffId, form.bookingDate, form.serviceDuration] : null,
+    () => getAvailableTimeSlots(form.bookingDate, form.staffId, Number(form.serviceDuration) || 180), {shouldRetryOnError:false})
+  const slots = available.data ?? []
+  const slotsLoading = available.isLoading
 
   // Warning / error state
   const [warning, setWarning] = useState<"outside_availability" | "override_unavailable" | null>(null)
@@ -94,19 +98,6 @@ export default function CreateBookingDialog({ open, onOpenChange, defaultDate, o
       setStaffLoading(false)
     })
   }, [open])
-
-  // Load slots whenever staffId or bookingDate change
-  const loadSlots = useCallback(async (staffId: string, date: string) => {
-    if (!staffId || !date) { setSlots([]); return }
-    setSlotsLoading(true)
-    const available = await getAvailableTimeSlots(date, staffId)
-    setSlots(available)
-    setSlotsLoading(false)
-  }, [])
-
-  useEffect(() => {
-    loadSlots(form.staffId, form.bookingDate)
-  }, [form.staffId, form.bookingDate, loadSlots])
 
   // Reset on close
   useEffect(() => {
@@ -354,7 +345,7 @@ export default function CreateBookingDialog({ open, onOpenChange, defaultDate, o
           {/* Time */}
           <div className="space-y-1.5">
             <Label>{fr ? "Heure" : "Time"} *</Label>
-            {slotsLoading ? (
+            {available.error ? <ScheduleError fr={fr} retry={() => available.mutate()} /> : slotsLoading ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader2 className="w-4 h-4 animate-spin" />
                 {fr ? "Chargement des créneaux..." : "Loading slots..."}

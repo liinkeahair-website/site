@@ -761,7 +761,7 @@ export default function AdminClientsPage({ isSuperAdmin }: { isSuperAdmin: boole
                 type="password"
                 value={createForm.password}
                 onChange={(e) => setCreateForm({ ...createForm, password: e.target.value })}
-                placeholder={language === "fr" ? "Min. 6 caractères" : "Min. 6 characters"}
+                placeholder={language === "fr" ? "Min. 8 caractères" : "Min. 8 characters"}
               />
             </div>
 
