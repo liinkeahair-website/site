@@ -2,7 +2,7 @@
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
 import { Button } from "@/components/ui/button"
 import {
   CalendarDays,
@@ -43,8 +43,7 @@ export function StaffShell({
   const pathname = usePathname()
 
   const handleLogout = async () => {
-    const supabase = createClient()
-    if (supabase) await supabase.auth.signOut()
+    await authClient.signOut()
     router.push("/")
     router.refresh()
   }

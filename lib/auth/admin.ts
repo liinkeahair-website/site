@@ -1,4 +1,4 @@
-import { createClient } from "@/lib/supabase/server"
+import { createClient } from "@/lib/db/session"
 
 export type AdminRole = "super_admin" | "staff" | null
 
@@ -8,11 +8,11 @@ export type AdminRole = "super_admin" | "staff" | null
  * Use in admin server components / layouts to gate access.
  */
 export async function getAdminStatus() {
-  const supabase = await createClient()
+  const salon = await createClient()
 
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
   if (!user) {
     return {
@@ -25,7 +25,7 @@ export async function getAdminStatus() {
     }
   }
 
-  const { data: profile } = await supabase
+  const { data: profile } = await salon
     .from("profiles")
     .select("is_admin, role, staff_id")
     .eq("id", user.id)
@@ -33,7 +33,7 @@ export async function getAdminStatus() {
 
   const isAdmin = profile?.is_admin === true
   const role = (profile?.role ?? null) as AdminRole
-  const isSuperAdmin = role === "super_admin"
+  const isSuperAdmin = isAdmin && role === "super_admin"
   const isStaff = role === "staff"
   const staffId = (profile?.staff_id ?? null) as string | null
 

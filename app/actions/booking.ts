@@ -1,7 +1,11 @@
 "use server"
-
-import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import {auth} from '@/lib/auth'
+import {getCheckoutSession} from './stripe'
+import {db} from '@/lib/db'
+import {staff,categories,bookings} from '@/lib/db/schema'
+import {eq,and,isNull} from 'drizzle-orm'
+import { createClient } from "@/lib/db/session"
+import { createAdminClient } from "@/lib/db/queries"
 import { revalidatePath } from "next/cache"
 import { sendBookingEmails } from "@/lib/email"
 import type { AddOn, Staff } from "@/lib/types/database"
@@ -28,17 +32,9 @@ export interface BookingFormData {
 
 /** Returns staff members eligible to perform the given service category. */
 export async function getEligibleStaff(serviceCategory: string): Promise<Staff[]> {
-  const supabase = await createClient()
-  const { data, error } = await supabase
-    .from("staff")
-    .select("*, staff_service_categories!inner(category)")
-    .eq("staff_service_categories.category", serviceCategory)
-    .eq("is_active", true)
-    .order("name")
-
-  if (error || !data) throw new Error('Stylist lookup unavailable')
-  // Strip the joined table out of the return type
-  return data.map(({ staff_service_categories: _ssc, ...s }) => s as Staff)
+  if(typeof serviceCategory!=='string')return []
+  const rows=await db.select({stylist:staff}).from(staff).innerJoin(categories,eq(categories.staff_id,staff.id)).where(and(eq(categories.category,serviceCategory),eq(staff.is_active,true),eq(staff.online,true))).orderBy(staff.name)
+  return rows.map(r=>r.stylist as Staff)
 }
 
 /** Returns available time slots for the given date and staff member. */
@@ -46,8 +42,8 @@ export async function getAvailableTimeSlots(date: string, staffId: string, durat
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !staffId) return []
   const day = new Date(`${date}T12:00:00Z`)
   if (!Number.isFinite(day.getTime()) || day.toISOString().slice(0,10) !== date) return []
-  const supabase = await createClient()
-  const { data: weekly, error } = await supabase
+  const salon = await createClient()
+  const { data: weekly, error } = await salon
     .from("staff_availability")
     .select("open_time, close_time")
     .eq("staff_id", staffId)
@@ -72,7 +68,8 @@ export async function getAvailableTimeSlots(date: string, staffId: string, durat
   if (overrideError) throw new Error('Special hours unavailable')
   if (override?.type === 'unavailable') return []
   if (override?.type === 'custom_hours') {
-    avail = { open_time: override.start_time, close_time: override.end_time }
+    if (!override.start_time || !override.end_time) return []
+    avail = { ...override, day_of_week: day.getUTCDay(), open_time: override.start_time, close_time: override.end_time }
   }
   if (!avail || (!override && [0,1].includes(day.getUTCDay()))) return []
 
@@ -93,12 +90,13 @@ export async function getAvailableTimeSlots(date: string, staffId: string, durat
 }
 
 export async function createBooking(data: BookingFormData) {
-  const supabase = await createClient()
+  const salon = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
-  // Server-side guard: staffId is required
+  if(!data || ![data.clientName,data.clientPhone,data.clientEmail].every(v=>typeof v==='string' && v.trim() && v.length<=254) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.clientEmail) || (data.notes!=null && (typeof data.notes!=='string'||data.notes.length>2000))) return {error:'invalid_contact'}
+  if(user)data.clientEmail=user.email
   if (!data.staffId) {
     return { error: "staff_required" }
   }
@@ -123,7 +121,7 @@ export async function createBooking(data: BookingFormData) {
   // Check if the logged-in user has the no_deposit privilege
   let skipDeposit = false
   if (user) {
-    const { data: profile } = await supabase
+    const { data: profile } = await salon
       .from("profiles")
       .select("no_deposit")
       .eq("id", user.id)
@@ -131,7 +129,7 @@ export async function createBooking(data: BookingFormData) {
     skipDeposit = !!profile?.no_deposit
   }
 
-  // Use admin client for insert to bypass RLS for guest bookings
+  if (!skipDeposit && (!process.env.STRIPE_SECRET_KEY || !process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY || !process.env.STRIPE_WEBHOOK_SECRET)) return {error:'Checkout unavailable'}
   const admin = createAdminClient()
 
   // Clear pending holds that would otherwise trip the exclusion constraint.
@@ -142,7 +140,7 @@ export async function createBooking(data: BookingFormData) {
   // 1) Abandoned pending holds (older than the hold window) anywhere that day.
   await admin
     .from("bookings")
-    .delete()
+    .update({status:"cancelled"})
     .eq("staff_id", data.staffId)
     .eq("booking_date", data.bookingDate)
     .eq("status", "pending")
@@ -228,16 +226,16 @@ export async function createBooking(data: BookingFormData) {
 
   revalidatePath("/admin")
   revalidatePath("/admin/calendar")
-  return { booking, skipDeposit }
+  return { booking:booking && {id:booking.id}, skipDeposit }
 }
 
 /** Returns true if the logged-in user has the no_deposit privilege. */
 export async function getUserNoDepositStatus(): Promise<boolean> {
   try {
-    const supabase = await createClient()
-    const { data: { user } } = await supabase.auth.getUser()
+    const salon = await createClient()
+    const { data: { user } } = await salon.auth.getUser()
     if (!user) return false
-    const { data } = await supabase
+    const { data } = await salon
       .from("profiles")
       .select("no_deposit")
       .eq("id", user.id)
@@ -248,57 +246,16 @@ export async function getUserNoDepositStatus(): Promise<boolean> {
   }
 }
 
-export async function updateBookingDepositStatus(
-  bookingId: string,
-  paymentIntentId: string,
-) {
-  // Use admin client to bypass RLS (user may not be signed in yet at this point)
-  const admin = createAdminClient()
-
-  // Read first so we can be idempotent — if already confirmed, skip the write.
-  const { data: booking } = await admin
-    .from("bookings")
-    .select("id, deposit_paid")
-    .eq("id", bookingId)
-    .single()
-
-  // Already processed (webhook may have fired first) — nothing to do.
-  if (booking?.deposit_paid) {
-    return { success: true }
-  }
-
-  const { error } = await admin
-    .from("bookings")
-    .update({
-      deposit_paid: true,
-      stripe_payment_intent_id: paymentIntentId,
-      status: "confirmed",
-    })
-    .eq("id", bookingId)
-
-  if (error) {
-    return { error: error.message }
-  }
-
-  // Loyalty points are awarded exclusively by the webhook handler
-  // (app/api/webhooks/stripe/route.ts) to avoid double-crediting.
-  // This function intentionally does NOT award points.
-
-  revalidatePath("/dashboard")
-  revalidatePath("/admin")
-  return { success: true }
-}
-
 export async function getUserBookings() {
   try {
-    const supabase = await createClient()
+    const salon = await createClient()
     const {
       data: { user },
-    } = await supabase.auth.getUser()
+    } = await salon.auth.getUser()
 
     if (!user) return []
 
-    const { data: bookings } = await supabase
+    const { data: bookings } = await salon
       .from("bookings")
       .select("*")
       .eq("user_id", user.id)
@@ -311,16 +268,16 @@ export async function getUserBookings() {
 }
 
 export async function cancelBooking(bookingId: string) {
-  const supabase = await createClient()
+  const salon = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
   if (!user) {
     return { error: "Not authenticated" }
   }
 
-  const { error } = await supabase
+  const { error } = await salon
     .from("bookings")
     .update({ status: "cancelled" })
     .eq("id", bookingId)
@@ -334,131 +291,17 @@ export async function cancelBooking(bookingId: string) {
   return { success: true }
 }
 
-/**
- * Creates an auth account from a completed booking and links the booking
- * to the new user. Awards a small signup bonus + booking loyalty points.
- *
- * Called after a successful Stripe deposit payment, on the booking success
- * page, when the customer chooses a password.
- */
-export async function createAccountFromBooking(params: {
-  bookingId: string
-  password: string
-}) {
-  const { bookingId, password } = params
-
-  if (!password || password.length < 6) {
-    return { error: "Password must be at least 6 characters." }
-  }
-
-  // Use admin client to bypass RLS (user isn't logged in yet)
-  const admin = createAdminClient()
-  const supabase = await createClient()
-
-  const { data: booking, error: readError } = await admin
-    .from("bookings")
-    .select(
-      "id, user_id, client_email, client_name, client_phone, service_price",
-    )
-    .eq("id", bookingId)
-    .single()
-
-  if (readError || !booking) {
-    return { error: "Booking not found." }
-  }
-
-  // If a user is already attached, nothing to do.
-  if (booking.user_id) {
-    return { success: true, alreadyLinked: true }
-  }
-
-  const email = booking.client_email?.trim().toLowerCase()
-  if (!email) {
-    return { error: "Booking is missing a client email." }
-  }
-
-  // Split full name into first/last for the profile.
-  const fullName = (booking.client_name || "").trim()
-  const firstSpace = fullName.indexOf(" ")
-  const firstName =
-    firstSpace === -1 ? fullName : fullName.slice(0, firstSpace)
-  const lastName =
-    firstSpace === -1 ? "" : fullName.slice(firstSpace + 1)
-
-  // Create the auth user. We auto-confirm because the customer just paid a
-  // deposit on the same flow with this email.
-  const { data: created, error: createError } =
-    await admin.auth.admin.createUser({
-      email,
-      password,
-      email_confirm: true,
-      user_metadata: {
-        first_name: firstName || null,
-        last_name: lastName || null,
-        phone: booking.client_phone || null,
-      },
-    })
-
-  let userId: string | null = created?.user?.id ?? null
-
-  // If the email is already registered, surface a clear error so the user
-  // can sign in with their existing account on the dashboard later.
-  if (createError) {
-    const msg = createError.message.toLowerCase()
-    if (
-      msg.includes("already") ||
-      msg.includes("registered") ||
-      msg.includes("exists")
-    ) {
-      return {
-        error:
-          "An account with this email already exists. Please sign in to claim this booking.",
-      }
-    }
-    return { error: createError.message }
-  }
-
-  if (!userId) {
-    return { error: "Could not create account." }
-  }
-
-  // Link the booking to the new user (use admin client to bypass RLS, since
-  // the customer is not signed in yet in this server action).
-  const { error: linkError } = await admin
-    .from("bookings")
-    .update({ user_id: userId })
-    .eq("id", bookingId)
-
-  if (linkError) {
-    return { error: linkError.message }
-  }
-
-  // Award a flat 50 pts per booking — the only way to earn points.
-  const POINTS_PER_BOOKING = 50
-  await admin.rpc("award_loyalty_points", {
-    p_profile_id: userId,
-    p_points: POINTS_PER_BOOKING,
-    p_reason: "booking_confirmed",
-    p_appointment_id: bookingId,
-  })
-  await admin
-    .from("bookings")
-    .update({ loyalty_points_earned: POINTS_PER_BOOKING })
-    .eq("id", bookingId)
-
-  // Sign the user into THIS browser session by issuing tokens.
-  // Use signInWithPassword on the cookie-bound server client so the
-  // session is persisted in the response cookies.
-  const { error: signInError } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  })
-  if (signInError) {
-    // Account was created successfully even if auto sign-in failed.
-    return { success: true, signedIn: false }
-  }
-
-  revalidatePath("/dashboard")
-  revalidatePath("/admin")
-  return { success: true, signedIn: true }
+export async function createAccountFromBooking(params:{bookingId:string;password:string;sessionId:string}){
+ const {bookingId,password,sessionId}=params
+ if(!sessionId || typeof password!=='string'||password.length<8)return {error:'Invalid details'}
+ const payment=await getCheckoutSession(sessionId,bookingId)
+ if(!payment.success||payment.linked)return {error:'Booking unavailable'}
+ const [booking]=await db.select().from(bookings).where(and(eq(bookings.id,bookingId),eq(bookings.checkout_id,sessionId),eq(bookings.deposit_paid,true),isNull(bookings.user_id)))
+ if(!booking?.client_email)return {error:'Booking unavailable'}
+ try{
+ const result=await auth.api.signUpEmail({body:{email:booking.client_email,name:booking.client_name||'Client',password}})
+ const linked=await db.update(bookings).set({user_id:result.user.id}).where(and(eq(bookings.id,bookingId),isNull(bookings.user_id),eq(bookings.status,'confirmed'))).returning()
+ if(linked.length)return {success:true,signedIn:true}
+ }catch{}
+ return {error:'Unable to link account. Please contact the salon.'}
 }

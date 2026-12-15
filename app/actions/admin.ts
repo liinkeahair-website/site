@@ -1,7 +1,7 @@
 "use server"
-
-import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import {createCustomer,removeCustomer,adjustPoints} from '@/lib/db/customers'
+import { createClient } from "@/lib/db/session"
+import { createAdminClient } from "@/lib/db/queries"
 import { revalidatePath } from "next/cache"
 import { localDateStr, localDateStrOffset } from "@/lib/date"
 import type { Booking } from "@/lib/types/database"
@@ -21,14 +21,14 @@ export type CalendarBooking = Pick<
  * All server actions that touch admin data must call this first.
  */
 async function requireAdmin() {
-  const supabase = await createClient()
+  const salon = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
   if (!user) {
     return {
-      supabase,
+      salon,
       user: null,
       isAdmin: false,
       isSuperAdmin: false,
@@ -38,19 +38,19 @@ async function requireAdmin() {
     }
   }
 
-  const { data: profile } = await supabase
+  const { data: profile } = await salon
     .from("profiles")
     .select("is_admin, role, staff_id")
     .eq("id", user.id)
     .single()
 
-  const isAdmin = !!profile?.is_admin
+  const isAdmin=profile?.is_admin===true && profile.role==="super_admin"
   const role = profile?.role ?? null
-  const isSuperAdmin = role === "super_admin"
+  const isSuperAdmin=isAdmin && role==="super_admin"
   const isStaff = role === "staff"
   const staffId = (profile?.staff_id ?? null) as string | null
 
-  return { supabase, user, isAdmin, isSuperAdmin, isStaff, role, staffId }
+  return { salon, user, isAdmin, isSuperAdmin, isStaff, role, staffId }
 }
 
 export async function isAdmin() {
@@ -426,12 +426,7 @@ export async function updateBookingStatus(bookingId: string, status: string) {
     }
   }
 
-  // Read first to compute loyalty if completing
-  const { data: booking } = await admin
-    .from("bookings")
-    .select("id, user_id, service_price, status, loyalty_points_earned")
-    .eq("id", bookingId)
-    .single()
+
 
   const { error } = await admin
     .from("bookings")
@@ -440,28 +435,6 @@ export async function updateBookingStatus(bookingId: string, status: string) {
 
   if (error) return { error: error.message }
 
-  // Award loyalty when booking is completed (1 point per dollar)
-  if (
-    status === "completed" &&
-    booking?.user_id &&
-    booking.status !== "completed"
-  ) {
-    const previouslyEarned = booking.loyalty_points_earned ?? 0
-    const totalDeserved = Math.floor((booking.service_price ?? 0) / 100)
-    const delta = Math.max(0, totalDeserved - previouslyEarned)
-    if (delta > 0) {
-      await admin.rpc("award_loyalty_points", {
-        p_profile_id: booking.user_id,
-        p_points: delta,
-        p_reason: "booking_completed",
-        p_appointment_id: bookingId,
-      })
-      await admin
-        .from("bookings")
-        .update({ loyalty_points_earned: totalDeserved })
-        .eq("id", bookingId)
-    }
-  }
 
   revalidatePath("/admin")
   revalidatePath("/admin/calendar")
@@ -519,34 +492,8 @@ export async function createClientAccount(input: {
   lastName: string
   phone?: string
 }) {
-  const admin = createAdminClient()
-
-  const { data: authData, error: authError } = await admin.auth.admin.createUser({
-    email: input.email,
-    password: input.password,
-    email_confirm: true,
-    user_metadata: {
-      full_name: `${input.firstName} ${input.lastName}`.trim(),
-      first_name: input.firstName,
-      last_name: input.lastName,
-      phone: input.phone ?? null,
-    },
-  })
-
-  if (authError) return { error: authError.message }
-
-  // Upsert profile in case the trigger didn't fire
-  await admin.from("profiles").upsert({
-    id: authData.user.id,
-    email: input.email,
-    first_name: input.firstName,
-    last_name: input.lastName,
-    full_name: `${input.firstName} ${input.lastName}`.trim(),
-    phone: input.phone ?? null,
-    loyalty_points: 100,
-    is_admin: false,
-    is_vip: false,
-  }, { onConflict: "id" })
+  if(!(await requireAdmin()).isSuperAdmin)return {error:'Unauthorized'}
+  if(!await createCustomer(input))return {error:'Unable to create customer'}
 
   revalidatePath("/admin/clients")
   return { success: true }
@@ -557,33 +504,7 @@ export async function deleteClient(clientId: string) {
   if (!isAdmin) return { error: "Unauthorized" }
   if (!isSuperAdmin) return { error: "Unauthorized: super admin only" }
 
-  const admin = createAdminClient()
-
-  // Don't allow deleting an admin/staff account from the client list.
-  const { data: target } = await admin
-    .from("profiles")
-    .select("is_admin, staff_id")
-    .eq("id", clientId)
-    .maybeSingle()
-  if (target?.is_admin || target?.staff_id) {
-    return { error: "cannot_delete_staff" }
-  }
-
-  // Clean up dependent rows first so nothing is orphaned. Bookings are kept for
-  // historical records but detached from the deleted account (user_id -> null).
-  await admin.from("client_notes").delete().eq("client_id", clientId)
-  await admin.from("loyalty_transactions").delete().eq("profile_id", clientId)
-  await admin.from("bookings").update({ user_id: null }).eq("user_id", clientId)
-
-  const { error: profileError } = await admin.from("profiles").delete().eq("id", clientId)
-  if (profileError) return { error: profileError.message }
-
-  // Remove the underlying auth user so the email can be reused. Ignore a
-  // "user not found" error (guest profiles may have no auth user).
-  const { error: authError } = await admin.auth.admin.deleteUser(clientId)
-  if (authError && !/not found/i.test(authError.message)) {
-    return { error: authError.message }
-  }
+  if(!await removeCustomer(clientId))return {error:'cannot_delete_staff'}
 
   revalidatePath("/admin/clients")
   return { success: true }
@@ -619,7 +540,7 @@ export async function getAllClients() {
     let query = admin.from("profiles").select("*").order("created_at", { ascending: false })
 
     if (userIds.length > 0 && emails.length > 0) {
-      query = query.or(`id.in.(${userIds.join(",")}),email.in.(${emails.join(",")})`)
+      query=query.either("id",userIds,"email",emails)
     } else if (userIds.length > 0) {
       query = query.in("id", userIds)
     } else if (emails.length > 0) {
@@ -660,7 +581,7 @@ export async function getClientBookings(clientId: string) {
     .order("booking_date", { ascending: false })
 
   if (profile?.email) {
-    query = query.or(`user_id.eq.${clientId},client_email.eq.${profile.email}`)
+    query=query.either("user_id",[clientId],"client_email",[profile.email])
   } else {
     query = query.eq("user_id", clientId)
   }
@@ -766,14 +687,8 @@ export async function adjustLoyaltyPoints(
   if (!isAdmin) return { error: "Unauthorized" }
   if (!isSuperAdmin) return { error: "Unauthorized: super admin only" }
 
-  const admin = createAdminClient()
-  const { data, error } = await admin.rpc("award_loyalty_points", {
-    p_profile_id: clientId,
-    p_points: delta,
-    p_reason: reason || (delta >= 0 ? "manual_credit" : "manual_debit"),
-    p_appointment_id: null,
-  })
-  if (error) return { error: error.message }
+  const data=await adjustPoints(clientId,delta,reason)
+  if(data==null)return {error:'Invalid adjustment'}
   revalidatePath("/admin/clients")
   return { success: true, balance: data as number }
 }
@@ -947,7 +862,8 @@ export async function markBookingAsSeen(bookingId: string) {
 // PROGRAM REGISTRATIONS — super admin only
 // ──────────────────────────────────────────
 export async function getRegistrations(status?: string) {
-  const admin = createAdminClient()
+  if(!(await requireAdmin()).isSuperAdmin)return {data:[]}
+  const admin=createAdminClient()
   let query = admin
     .from("program_registrations")
     .select("*")
@@ -981,7 +897,8 @@ export async function updateRegistrationStatus(
 // ACADEMY COURSES — super admin only
 // ──────────────────────────────────────────
 export async function getCourses() {
-  const admin = createAdminClient()
+  if(!(await requireAdmin()).isSuperAdmin)return {data:[]}
+  const admin=createAdminClient()
   const { data } = await admin
     .from("academy_courses")
     .select("*")
@@ -1049,7 +966,7 @@ export async function updateCourse(
   const admin = createAdminClient()
   const { error } = await admin
     .from("academy_courses")
-    .update(input)
+    .update(Object.fromEntries(Object.entries(input).filter(([field])=>['name_fr','name_en','description_fr','description_en','price','duration_hours','max_participants','skill_level','is_active'].includes(field))))
     .eq("id", id)
 
   if (error) return { error: error.message }

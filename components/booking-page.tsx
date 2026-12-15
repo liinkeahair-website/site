@@ -34,7 +34,7 @@ import {
   User,
 } from "lucide-react"
 import type { AddOn, Staff } from "@/lib/types/database"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
 
 const stripePromise = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
   ? loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY)
@@ -85,22 +85,13 @@ export default function BookingPage() {
   const [userEmailLocked, setUserEmailLocked] = useState(false)
 
   // Pre-fill contact info from logged-in session
-  useEffect(() => {
-    const supabase = createClient()
-    if (!supabase) return
-    supabase.auth.getUser().then(({ data }) => {
-      const user = data?.user
-      if (!user) return
-      const meta = user.user_metadata ?? {}
-      const name = meta.full_name || meta.name || `${meta.first_name ?? ""} ${meta.last_name ?? ""}`.trim() || ""
-      setContactInfo((prev) => ({
-        ...prev,
-        email: user.email ?? prev.email,
-        name: name || prev.name,
-      }))
-      if (user.email) setUserEmailLocked(true)
-    })
-  }, [])
+  const {data:session}=authClient.useSession()
+  useEffect(()=>{
+    if(!session?.user)return
+    const {email,name}=session.user
+    setContactInfo(prev=>({...prev,email,name:prev.name||name}))
+    setUserEmailLocked(true)
+  },[session?.user])
 
   // Calculate total price
   const calculateTotal = () => {
@@ -397,8 +388,8 @@ export default function BookingPage() {
                   ) : eligibleStaff.length === 0 ? (
                   <p className="text-muted-foreground text-center py-8">
                     {language === "fr"
-                      ? "Aucun styliste disponible pour ce service."
-                      : "No stylist available for this service."}
+                      ? "Réservation en ligne suspendue. Contactez le salon pour réserver."
+                      : "Online booking is paused. Contact the salon to book."} <a className="underline" href="/contact">Contact</a>
                   </p>
                 ) : (
                   <div className="grid gap-4 sm:grid-cols-2">

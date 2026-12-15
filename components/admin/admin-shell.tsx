@@ -3,7 +3,7 @@
 import { useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
 import { useLanguage } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import type { AdminRole } from "@/lib/auth/admin"
@@ -48,10 +48,7 @@ export function AdminShell({ children, isSuperAdmin, isStaff }: AdminShellProps)
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
   const handleLogout = async () => {
-    const supabase = createClient()
-    if (supabase) {
-      await supabase.auth.signOut()
-    }
+    await authClient.signOut()
     router.push("/")
     router.refresh()
   }

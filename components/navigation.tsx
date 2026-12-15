@@ -12,17 +12,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { createClient } from "@/lib/supabase/client"
-import type { User as SupabaseUser } from "@supabase/supabase-js"
+import {authClient} from '@/lib/auth-client'
+import {isAdmin as checkAdmin} from '@/app/actions/auth'
+import useSWR from 'swr'
 
 
 export function Navigation() {
   const [isOpen, setIsOpen] = useState(false)
   const [scrolled, setScrolled] = useState(false)
-  const [user, setUser] = useState<SupabaseUser | null>(null)
-  const [isAdmin, setIsAdmin] = useState(false)
+  const {data:session}=authClient.useSession()
+  const user=session?.user
+  const {data:isAdmin}=useSWR(user?['admin',user.id]:null,()=>checkAdmin())
   const { language, setLanguage, t } = useLanguage()
-  const supabase = createClient()
+
 
   useEffect(() => {
     const handleScroll = () => {
@@ -32,43 +34,8 @@ export function Navigation() {
     return () => window.removeEventListener("scroll", handleScroll)
   }, [])
 
-  useEffect(() => {
-    if (!supabase) return
-
-    // Check current session
-    supabase.auth.getUser().then(({ data: { user } }) => {
-      setUser(user)
-      if (user) {
-        checkAdminStatus(user.id)
-      }
-    })
-
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null)
-      if (session?.user) {
-        checkAdminStatus(session.user.id)
-      } else {
-        setIsAdmin(false)
-      }
-    })
-
-    return () => subscription.unsubscribe()
-  }, [])
-
-  async function checkAdminStatus(userId: string) {
-    if (!supabase) return
-    const { data } = await supabase
-      .from('profiles')
-      .select('is_admin')
-      .eq('id', userId)
-      .single()
-    setIsAdmin(data?.is_admin ?? false)
-  }
-
-  async function handleSignOut() {
-    if (!supabase) return
-    await supabase.auth.signOut()
+  async function handleSignOut(){
+    await authClient.signOut()
     window.location.href = '/'
   }
 

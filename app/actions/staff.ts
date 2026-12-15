@@ -1,7 +1,7 @@
 "use server"
 
-import { createClient } from "@/lib/supabase/server"
-import { createAdminClient } from "@/lib/supabase/admin"
+import { createClient } from "@/lib/db/session"
+import { createAdminClient } from "@/lib/db/queries"
 import { revalidatePath } from "next/cache"
 import { localDateStr, localDateStrOffset } from "@/lib/date"
 import type { Booking, Staff, StaffAvailability, StaffAvailabilityOverride } from "@/lib/types/database"
@@ -16,28 +16,28 @@ import type { Booking, Staff, StaffAvailability, StaffAvailabilityOverride } fro
 //   - anyone else → Forbidden
 // ─────────────────────────────────────────────────────────────
 async function requireStaffAccess(requestedStaffId?: string | null) {
-  const supabase = await createClient()
+  const salon = await createClient()
   const {
     data: { user },
-  } = await supabase.auth.getUser()
+  } = await salon.auth.getUser()
 
   if (!user) {
-    return { error: "Unauthorized" as const, supabase, user: null, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
+    return { error: "Unauthorized" as const, salon, user: null, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
   }
 
-  const { data: profile } = await supabase
+  const { data: profile } = await salon
     .from("profiles")
     .select("role, staff_id, is_admin")
     .eq("id", user.id)
     .single()
 
   const role = profile?.role ?? null
-  const isSuperAdmin = role === "super_admin"
+  const isSuperAdmin = profile?.is_admin === true && role === "super_admin"
   const isStaffRole = role === "staff"
   const ownStaffId = (profile?.staff_id ?? null) as string | null
 
   if (!isSuperAdmin && (!isStaffRole || !ownStaffId)) {
-    return { error: "Forbidden" as const, supabase, user, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
+    return { error: "Forbidden" as const, salon, user, effectiveStaffId: null, isSuperAdmin: false, ownStaffId: null }
   }
 
   // Staff always sees only their own data — requestedStaffId is ignored
@@ -49,7 +49,7 @@ async function requireStaffAccess(requestedStaffId?: string | null) {
     effectiveStaffId = requestedStaffId ?? null
   }
 
-  return { error: null, supabase, user, effectiveStaffId, isSuperAdmin, ownStaffId }
+  return { error: null, salon, user, effectiveStaffId, isSuperAdmin, ownStaffId }
 }
 
 // ─────────────────────────────────────────────────────────────

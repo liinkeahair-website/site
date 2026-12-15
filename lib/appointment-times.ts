@@ -1,4 +1,5 @@
-export const PENDING_HOLD_MS = 20 * 60 * 1000
+// Stripe requires at least 30 minutes at checkout creation; allow time for the redirect.
+export const PENDING_HOLD_MS = 32 * 60 * 1000
 
 export function serviceMinutes(label: string) {
   const n = parseFloat(label)

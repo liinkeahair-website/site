@@ -152,6 +152,7 @@ export default function DashboardPage() {
               <h1 className="text-2xl font-serif font-bold text-charcoal">
                 {t("dashboard.welcome")}, {profile?.first_name || "User"}!
               </h1>
+              {profile && <details className="text-sm text-muted-foreground"><summary className="cursor-pointer">{language==='fr'?'Identifiant du compte':'Account ID'}</summary><span className="break-all">{profile.id}</span></details>}
               <div className="flex items-center gap-2 mt-1">
                 {profile?.is_vip && (
                   <Badge className="bg-gold text-charcoal">

@@ -3,7 +3,8 @@
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { createClient } from "@/lib/supabase/client"
+import {authClient} from '@/lib/auth-client'
+import {updateProfile} from '@/app/actions/auth'
 import { useLanguage } from "@/lib/i18n"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -37,7 +38,7 @@ export default function SignUpPage() {
     setError(null)
 
     // Validation
-    if (formData.password.length < 6) {
+    if (formData.password.length < 8) {
       setError(t("auth.error.password"))
       setLoading(false)
       return
@@ -49,33 +50,14 @@ export default function SignUpPage() {
       return
     }
 
-    const supabase = createClient()
-    if (!supabase) {
-      setError(language === "fr" ? "Authentification non configurée." : "Authentication is not configured.")
-      setLoading(false)
-      return
-    }
-    const { error } = await supabase.auth.signUp({
-      email: formData.email,
-      password: formData.password,
-      options: {
-        emailRedirectTo: process.env.NEXT_PUBLIC_DEV_SUPABASE_REDIRECT_URL ?? 
-          `${window.location.origin}/auth/callback`,
-        data: {
-          first_name: formData.firstName,
-          last_name: formData.lastName,
-          phone: formData.phone,
-        },
-      },
-    })
-
-    if (error) {
-      setError(error.message)
-      setLoading(false)
-      return
-    }
-
-    router.push("/auth/sign-up-success")
+    try{
+      const {error}=await authClient.signUp.email({email:formData.email.trim(),password:formData.password,name:`${formData.firstName} ${formData.lastName}`.trim()})
+      if(error){setError(t('auth.error.generic'));return}
+      const contact=new FormData()
+      for(const key of ['firstName','lastName','phone'] as const)contact.set(key,formData[key])
+      await updateProfile(contact)
+      router.push('/portal');router.refresh()
+    }catch{setError(t('auth.error.generic'))}finally{setLoading(false)}
   }
 
   return (
