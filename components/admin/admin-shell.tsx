@@ -1,4 +1,5 @@
 "use client"
+import { PasswordLink } from '@/components/auth/password-link'
 
 import { useState } from "react"
 import { useRouter, usePathname } from "next/navigation"
@@ -111,6 +112,7 @@ export function AdminShell({ children, isSuperAdmin, isStaff }: AdminShellProps)
           {/* Footer */}
           <div className="p-4 border-t border-ivory/10 space-y-1">
             <NotificationBell variant="sidebar" />
+            <PasswordLink />
             <Button
               variant="ghost"
               className="w-full justify-start text-ivory/70 hover:text-ivory hover:bg-ivory/10"

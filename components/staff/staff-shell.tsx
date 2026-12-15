@@ -1,4 +1,5 @@
 "use client"
+import { PasswordLink } from '@/components/auth/password-link'
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation"
 import Link from "next/link"
@@ -97,6 +98,7 @@ export function StaffShell({
               </Link>
             )}
 
+            <PasswordLink compact />
             {/* Logout */}
             <Button
               variant="ghost"
