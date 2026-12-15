@@ -114,6 +114,9 @@ function LoginForm() {
             {t("auth.signup")}
           </Link>
         </div>
+        <Link href="/auth/setup" className="mt-4 block text-center text-sm underline underline-offset-4">
+          {language === 'fr' ? 'Utiliser un code d’activation' : 'Use a setup code'}
+        </Link>
       </CardContent>
     </Card>
   )

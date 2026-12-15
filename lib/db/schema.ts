@@ -96,6 +96,15 @@ export const users = pgTable("user", {
   email: text(),
   emailVerified: boolean(),
 })
+// Auth internals must stay out of the public salon table registry.
+export const setupRecords = pgTable('verification', {
+  id: text().primaryKey(), identifier: text().notNull(), value: text().notNull(), expiresAt: stamp().notNull(),
+})
+export const credentials = pgTable('account', {
+  id: text().primaryKey(), userId: text().notNull(), providerId: text().notNull(),
+  password: text(), createdAt: stamp().notNull(), updatedAt: stamp().notNull(),
+})
+export const authSessions = pgTable('session', { id: text().primaryKey(), userId: text().notNull() })
 export const tables = {
   staff,
   profiles,
