@@ -1,6 +1,8 @@
 "use client"
 
-import { useEffect, useState, useCallback } from "react"
+import { useState } from 'react'
+import useSWR from 'swr'
+import { ScheduleError } from '@/components/schedule-error'
 import { useSearchParams } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -19,7 +21,7 @@ import {
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
 import { ChevronLeft, ChevronRight, Clock, Phone, Mail, Loader2 } from "lucide-react"
-import { getStaffBookingsByDate, updateStaffBookingStatus } from "@/app/actions/staff"
+import { getStaffBookingsByRange, updateStaffBookingStatus } from "@/app/actions/staff"
 import type { Booking } from "@/lib/types/database"
 
 const STATUS_COLORS: Record<string, string> = {
@@ -72,42 +74,30 @@ export default function StaffCalendarPage() {
 
   const [weekStart, setWeekStart] = useState<Date>(() => getWeekStart(new Date()))
   const [selectedDate, setSelectedDate] = useState<Date>(today)
-  const [bookingsByDate, setBookingsByDate] = useState<Record<string, Booking[]>>({})
-  const [loading, setLoading] = useState(true)
+  const [scope] = useState(() => crypto.randomUUID())
   const [selected, setSelected] = useState<Booking | null>(null)
   const [updating, setUpdating] = useState(false)
 
   const weekDays = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i))
 
-  const loadDate = useCallback(async (date: Date) => {
-    const key = toLocalDateStr(date)
-    if (bookingsByDate[key] !== undefined) return // already cached
-    const data = await getStaffBookingsByDate(key, staffParam)
-    setBookingsByDate((prev) => ({ ...prev, [key]: data }))
-  }, [bookingsByDate, staffParam])
-
-  // Load the selected date + pre-load adjacent days
-  useEffect(() => {
-    setLoading(true)
-    const key = toLocalDateStr(selectedDate)
-    loadDate(selectedDate).then(() => setLoading(false))
-    // Pre-load surrounding days silently
-    for (let i = 1; i <= 3; i++) {
-      loadDate(addDays(selectedDate, i))
-      loadDate(addDays(selectedDate, -i))
-    }
-  }, [selectedDate, staffParam]) // intentionally not including loadDate to avoid loop
-
-  // When week changes, pre-load the whole week
-  useEffect(() => {
-    for (let i = 0; i < 7; i++) loadDate(addDays(weekStart, i))
-  }, [weekStart, staffParam])
+  const start = toLocalDateStr(weekDays[0])
+  const end = toLocalDateStr(weekDays[6])
+  const week = useSWR(['staff-calendar', scope, staffParam, start, end],
+    () => getStaffBookingsByRange(start, end, staffParam), {shouldRetryOnError:false})
+  const loading = week.isLoading
+  const bookingsByDate: Record<string, Booking[]> = {}
+  if (!week.error) for (const booking of week.data ?? []) {
+    const entries = bookingsByDate[booking.booking_date] ??= []
+    entries.push(booking)
+  }
 
   function prevWeek() {
     setWeekStart((w) => addDays(w, -7))
+    setSelectedDate(d => addDays(d, -7))
   }
   function nextWeek() {
     setWeekStart((w) => addDays(w, 7))
+    setSelectedDate(d => addDays(d, 7))
   }
 
   const selectedKey = toLocalDateStr(selectedDate)
@@ -120,12 +110,7 @@ export default function StaffCalendarPage() {
     setUpdating(true)
     const result = await updateStaffBookingStatus(selected.id, newStatus, staffParam)
     if (result.success) {
-      setBookingsByDate((prev) => ({
-        ...prev,
-        [selectedKey]: (prev[selectedKey] ?? []).map((b) =>
-          b.id === selected.id ? { ...b, status: newStatus } : b
-        ),
-      }))
+      await week.mutate()
       setSelected((prev) => prev ? { ...prev, status: newStatus } : null)
     }
     setUpdating(false)
@@ -211,7 +196,8 @@ export default function StaffCalendarPage() {
           </div>
         )}
 
-        {!loading && active.length === 0 && (
+        {!loading && week.error && <ScheduleError fr={false} retry={() => week.mutate()} />}
+      {!loading && !week.error && active.length === 0 && (
           <div className="py-10 text-center text-muted-foreground text-sm">
             No appointments this day
           </div>

@@ -183,7 +183,7 @@ export async function getCalendarBookings(
   endDate: string
 ): Promise<{ data: CalendarBooking[] }> {
   const { isAdmin, isStaff, staffId } = await requireAdmin()
-  if (!isAdmin) return { data: [] }
+  if (!isAdmin || (isStaff && !staffId)) throw new Error('Calendar unavailable')
 
   const admin = createAdminClient()
   let query = admin
@@ -197,8 +197,8 @@ export async function getCalendarBookings(
   if (isStaff && staffId) query = query.eq("staff_id", staffId)
 
   const { data, error } = await query
-  if (error) return { data: [] }
-  return { data: (data ?? []) as CalendarBooking[] }
+  if (error || !data) throw new Error('Calendar unavailable')
+  return { data: data as CalendarBooking[] }
 }
 
 // ──────────────────────────────────────────
@@ -255,33 +255,9 @@ export async function createAdminBooking(
   // Availability check — reuse getAvailableTimeSlots which already handles
   // weekly hours + override table (step 1.5). Import it directly.
   const { getAvailableTimeSlots } = await import("@/app/actions/booking")
-  const availableSlots = await getAvailableTimeSlots(params.bookingDate, params.staffId)
-
-  // Duration check: the END of the service must also be within availability.
-  // getAvailableTimeSlots already reserves multi-slot blocks so if the start
-  // slot is available, all required consecutive slots are free. However, we
-  // still need to confirm the service fits before closing time.
-  // Minimum effective duration = 180 minutes (every booking blocks 3 h).
-  const MIN_DURATION = 180
-  const effectiveDuration = Math.max(params.serviceDuration || 0, MIN_DURATION)
-  const slotsNeeded = Math.ceil(effectiveDuration / 30)
-  const toMins = (t: string) => {
-    const [h, m] = t.split(":").map(Number)
-    return h * 60 + m
-  }
-  const startMins = toMins(params.bookingTime)
-  let allSlotsPresent = availableSlots.includes(params.bookingTime)
-  if (allSlotsPresent && slotsNeeded > 1) {
-    for (let i = 1; i < slotsNeeded; i++) {
-      const slotMins = startMins + i * 30
-      const hh = String(Math.floor(slotMins / 60)).padStart(2, "0")
-      const mm = String(slotMins % 60).padStart(2, "0")
-      if (!availableSlots.includes(`${hh}:${mm}`)) {
-        allSlotsPresent = false
-        break
-      }
-    }
-  }
+  const availableSlots = await getAvailableTimeSlots(params.bookingDate, params.staffId, params.serviceDuration).catch(() => null)
+  if (!availableSlots) return { error: 'availability_unavailable' }
+  const allSlotsPresent = availableSlots.includes(params.bookingTime)
 
   if (!allSlotsPresent && !params.force) {
     // Check if due to an unavailable override (give a stronger warning)
@@ -386,62 +362,9 @@ export async function rescheduleBooking(
 
   // Availability check using the existing booking's service_duration
   const { getAvailableTimeSlots } = await import("@/app/actions/booking")
-  const availableSlots = await getAvailableTimeSlots(params.newDate, params.newStaffId)
-
-  // Temporarily un-block this booking's own slots from the available list:
-  // getAvailableTimeSlots excludes existing bookings, so if we reschedule to
-  // the same slot it would appear taken. We re-add the booking's own slots.
-  // We do this by checking: if this booking is on the new date with the new
-  // staff we need to look at slots excluding this booking.
-  // Simpler approach: call getAvailableTimeSlots and also check if the ONLY
-  // conflict is this booking itself by checking if the slot is free when we
-  // exclude this bookingId.
-  // Minimum effective duration = 180 minutes (every booking blocks 3 h).
-  const MIN_DURATION_RESCHEDULE = 180
-  const effectiveDurationReschedule = Math.max(existing.service_duration ?? 0, MIN_DURATION_RESCHEDULE)
-  const slotsNeeded = Math.ceil(effectiveDurationReschedule / 30)
-  const toMins = (t: string) => {
-    const [h, m] = t.split(":").map(Number)
-    return h * 60 + m
-  }
-  const startMins = toMins(params.newTime)
-
-  // Check availability considering duration
-  let allSlotsPresent = availableSlots.includes(params.newTime)
-  if (allSlotsPresent && slotsNeeded > 1) {
-    for (let i = 1; i < slotsNeeded; i++) {
-      const slotMins = startMins + i * 30
-      const hh = String(Math.floor(slotMins / 60)).padStart(2, "0")
-      const mm = String(slotMins % 60).padStart(2, "0")
-      if (!availableSlots.includes(`${hh}:${mm}`)) {
-        allSlotsPresent = false
-        break
-      }
-    }
-  }
-
-  // If not all slots are free, check if the conflict is only this booking itself
-  // (same staff, same date, same time range → rescheduling to same slot is allowed)
-  if (!allSlotsPresent) {
-    const isSameSlot =
-      existing.staff_id === params.newStaffId &&
-      params.newTime === params.newTime // always true — check DB
-
-    if (isSameSlot) {
-      // Check if DB has a conflict excluding this booking
-      const { data: conflicts } = await admin
-        .from("bookings")
-        .select("id")
-        .eq("staff_id", params.newStaffId)
-        .eq("booking_date", params.newDate)
-        .neq("status", "cancelled")
-        .neq("id", params.bookingId)
-
-      if (!conflicts || conflicts.length === 0) {
-        allSlotsPresent = true // only conflict was this booking itself
-      }
-    }
-  }
+  const availableSlots = await getAvailableTimeSlots(params.newDate, params.newStaffId, existing.service_duration ?? 180).catch(() => null)
+  if (!availableSlots) return { error: 'availability_unavailable' }
+  const allSlotsPresent = availableSlots.includes(params.newTime)
 
   if (!allSlotsPresent && !params.force) {
     const { data: override } = await admin

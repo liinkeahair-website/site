@@ -88,7 +88,10 @@ export function InaugurationBanner() {
     setSelectedTime(null)
     setLoadingSlots(true)
     // Use Waka's seeded UUID — the inauguration banner is a promo for her services
-    const slots = await getAvailableTimeSlots(toISO(date), "00000000-0000-0000-0000-000000000001")
+    const slots = await getAvailableTimeSlots(toISO(date), "00000000-0000-0000-0000-000000000001").catch(() => {
+      setFormError(language === 'fr' ? 'Disponibilités inaccessibles. Appelez le 514 909-1658.' : 'Schedule unavailable. Call 514 909-1658.')
+      return []
+    })
     setTimeSlots(slots)
     setLoadingSlots(false)
   }

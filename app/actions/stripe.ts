@@ -1,8 +1,8 @@
 "use server"
 
-import { stripe } from "@/lib/stripe"
 import { createAdminClient } from "@/lib/supabase/admin"
 import { revalidatePath } from "next/cache"
+import { PENDING_HOLD_MS } from '@/lib/appointment-times'
 
 interface DepositCheckoutParams {
   bookingId: string
@@ -13,9 +13,15 @@ interface DepositCheckoutParams {
 }
 
 export async function createDepositCheckoutSession(params: DepositCheckoutParams) {
-  const { bookingId, returnUrl, depositAmount, serviceName, serviceCategory } = params
-  
+  const { bookingId, returnUrl } = params
   try {
+    const { data: booking } = await createAdminClient().from('bookings')
+      .select('service_name, service_category, deposit_amount, created_at')
+      .eq('id', bookingId).eq('status', 'pending').eq('deposit_paid', false).maybeSingle()
+    if (!booking || !(Date.parse(booking.created_at) >= Date.now() - PENDING_HOLD_MS)) return { error: 'Booking unavailable' }
+    const { service_name: serviceName, service_category: serviceCategory, deposit_amount: depositAmount } = booking
+    if (!Number.isSafeInteger(depositAmount) || depositAmount <= 0) return { error: 'Invalid deposit' }
+    const { stripe } = await import('@/lib/stripe')
     const session = await stripe.checkout.sessions.create({
       ui_mode: "embedded_page",
       line_items: [
@@ -39,7 +45,7 @@ export async function createDepositCheckoutSession(params: DepositCheckoutParams
         service_category: serviceCategory || "",
         deposit_amount: depositAmount.toString(),
       },
-    })
+    }, { idempotencyKey: `booking-deposit-${bookingId}` })
 
     return { clientSecret: session.client_secret, depositAmount }
   } catch (error) {
@@ -50,7 +56,7 @@ export async function createDepositCheckoutSession(params: DepositCheckoutParams
 
 export async function getCheckoutSession(sessionId: string) {
   try {
-    const session = await stripe.checkout.sessions.retrieve(sessionId)
+    const session = await (await import('@/lib/stripe')).stripe.checkout.sessions.retrieve(sessionId)
     return {
       status: session.status,
       paymentStatus: session.payment_status,
@@ -80,7 +86,7 @@ export async function createInaugurationCheckoutSession(params: {
     
     let coupon
     try {
-      coupon = await stripe.coupons.create({
+      coupon = await (await import('@/lib/stripe')).stripe.coupons.create({
         id: couponId,
         amount_off: 3500, // $35 off in cents (CAD) — so $75 - $35 = $40
         currency: "cad",
@@ -92,7 +98,7 @@ export async function createInaugurationCheckoutSession(params: {
       throw new Error(`Coupon failed: ${couponError?.message || "Unknown error"}`)
     }
 
-    const session = await stripe.checkout.sessions.create({
+    const session = await (await import('@/lib/stripe')).stripe.checkout.sessions.create({
       mode: "subscription",
       customer_email: params.email,
       line_items: [
@@ -140,7 +146,7 @@ export async function completeInaugurationSignup(params: {
 }) {
   try {
     // 1. Retrieve Stripe session to get metadata
-    const session = await stripe.checkout.sessions.retrieve(params.sessionId)
+    const session = await (await import('@/lib/stripe')).stripe.checkout.sessions.retrieve(params.sessionId)
 
     if (session.payment_status !== "paid" && session.status !== "complete") {
       return { error: "Payment not completed." }

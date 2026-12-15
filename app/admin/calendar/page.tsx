@@ -9,7 +9,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { localDateStr } from "@/lib/date"
+import { calendarDate as localDateStr } from '@/lib/appointment-times'
+import useSWR from 'swr'
+import { ScheduleError } from '@/components/schedule-error'
 import {
   ChevronLeft,
   ChevronRight,
@@ -49,15 +51,12 @@ export default function AdminCalendarPage() {
   // "week" shows the 7-day week grid; "day" shows a single day's full schedule.
   const [view, setView] = useState<"week" | "day">("week")
   const [selectedDay, setSelectedDay] = useState<Date | null>(null)
-  const [bookings, setBookings] = useState<CalendarBooking[]>([])
-  const [staffMap, setStaffMap] = useState<Record<string, Staff>>({})
-  const [staffList, setStaffList] = useState<Staff[]>([])
+  const [scope] = useState(() => crypto.randomUUID())
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
   const [selectedBookingLoading, setSelectedBookingLoading] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [togglingDeposit, setTogglingDeposit] = useState(false)
-  const [loading, setLoading] = useState(true)
 
   // Create booking dialog
   const [createOpen, setCreateOpen] = useState(false)
@@ -68,8 +67,6 @@ export default function AdminCalendarPage() {
   const [rsStaffId, setRsStaffId] = useState("")
   const [rsDate, setRsDate] = useState("")
   const [rsTime, setRsTime] = useState("")
-  const [rsSlots, setRsSlots] = useState<string[]>([])
-  const [rsSlotsLoading, setRsSlotsLoading] = useState(false)
   const [rsSubmitting, setRsSubmitting] = useState(false)
   const [rsWarning, setRsWarning] = useState<"outside_availability" | "override_unavailable" | null>(null)
   const [rsError, setRsError] = useState<string | null>(null)
@@ -93,36 +90,17 @@ export default function AdminCalendarPage() {
     })
   }
 
-  // Merge both data fetches into one effect — staff is stable, bookings depend on the visible week
-  const staffLoaded = useState(false)
-  useEffect(() => {
-    const week = getWeekDays()
-    const start = week[0]
-    const end = week[6]
-
-    setLoading(true)
-
-    const bookingsPromise = getCalendarBookings(localDateStr(start), localDateStr(end))
-
-    const staffPromise = staffLoaded[0] ? Promise.resolve(null) : getStaff()
-
-    Promise.all([bookingsPromise, staffPromise]).then(([bookingsResult, staffResult]) => {
-      if (bookingsResult.data) setBookings(bookingsResult.data)
-      if (staffResult) {
-        const map: Record<string, Staff> = {}
-        staffResult.forEach((s) => { map[s.id] = s })
-        setStaffMap(map)
-        setStaffList(staffResult)
-        staffLoaded[1](true)
-      }
-      setLoading(false)
-    })
-  }, [currentDate]) // eslint-disable-line react-hooks/exhaustive-deps
-
+  const days = getWeekDays()
+  const start = localDateStr(days[0])
+  const end = localDateStr(days[6])
+  const week = useSWR(['admin-week', scope, start, end], () => getCalendarBookings(start, end), {shouldRetryOnError:false})
+  const team = useSWR(['admin-team', scope], () => getStaff(), {shouldRetryOnError:false})
+  const bookings = week.data?.data ?? []
+  const staffList = team.data ?? []
+  const staffMap = Object.fromEntries(staffList.map(s => [s.id, s]))
+  const loading = week.isLoading || team.isLoading
   async function refreshGrid() {
-    const week = getWeekDays()
-    const result = await getCalendarBookings(localDateStr(week[0]), localDateStr(week[6]))
-    if (result.data) setBookings(result.data)
+    await week.mutate()
   }
 
   /** Fetch full Booking row when a calendar cell is clicked */
@@ -143,17 +121,11 @@ export default function AdminCalendarPage() {
     setSelectedBookingLoading(false)
   }
 
-  // Load reschedule slots when staffId or date changes inside the reschedule form
-  useEffect(() => {
-    if (!rescheduleOpen || !rsStaffId || !rsDate) return
-    setRsSlotsLoading(true)
-    setRsWarning(null)
-    setRsError(null)
-    getAvailableTimeSlots(rsDate, rsStaffId).then((slots) => {
-      setRsSlots(slots)
-      setRsSlotsLoading(false)
-    })
-  }, [rsStaffId, rsDate, rescheduleOpen])
+  const duration = selectedBooking?.service_duration ?? 180
+  const availability = useSWR(rescheduleOpen && rsStaffId && rsDate ? ['reschedule', scope, rsDate, rsStaffId, duration] : null,
+    () => getAvailableTimeSlots(rsDate, rsStaffId, duration), {shouldRetryOnError:false})
+  const rsSlots = availability.data ?? []
+  const rsSlotsLoading = availability.isLoading
 
   // All bookings for a given Date, sorted by start time.
   function getBookingsForDate(date: Date) {
@@ -335,6 +307,8 @@ export default function AdminCalendarPage() {
             <Loader2 className="w-6 h-6 animate-spin text-gold" />
           </CardContent>
         </Card>
+      ) : week.error || team.error ? (
+        <ScheduleError fr={fr} retry={() => { void week.mutate(); void team.mutate() }} />
       ) : view === "week" ? (
         /* ─── Weekly view ─── */
         <Card>
@@ -668,7 +642,7 @@ export default function AdminCalendarPage() {
                     {/* Time */}
                     <div className="space-y-1.5">
                       <Label className="text-xs">{fr ? "Heure" : "Time"}</Label>
-                      {rsSlotsLoading ? (
+                      {availability.error ? <ScheduleError fr={fr} retry={() => availability.mutate()} /> : rsSlotsLoading ? (
                         <div className="flex items-center gap-2 text-xs text-muted-foreground">
                           <Loader2 className="w-3 h-3 animate-spin" />
                           {fr ? "Chargement des créneaux..." : "Loading slots..."}
